@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -31,16 +32,31 @@ func TestRipgrep(t *testing.T) {
 	if err != nil || !slices.Equal(files, []string{".nascosto", "è/uno due.txt"}) {
 		t.Fatal(files, err)
 	}
-	hits, err := Text(context.Background(), dir, "A.b(")
+	hits, err := Text(context.Background(), dir, "A.b(", Options{Case: true})
 	if err != nil || len(hits) != 0 {
 		t.Fatal(hits, err)
 	}
-	hits, err = Text(context.Background(), dir, "a.b(")
-	want := Hit{"è/uno due.txt", 1, 8, 12, "Perché a.b( qui"}
-	if err != nil || len(hits) != 1 || hits[0] != want {
+	hits, err = Text(context.Background(), dir, "A.b(", Options{})
+	want := Hit{"è/uno due.txt", 1, 8, 12, "Perché a.b( qui", [][2]int{{8, 12}}}
+	if err != nil || len(hits) != 1 || !reflect.DeepEqual(hits[0], want) {
 		t.Fatalf("%+v %v", hits, err)
 	}
-	if h, err := Text(context.Background(), dir, "-x"); err != nil || len(h) != 0 {
+	if h, err := Text(context.Background(), dir, "-x", Options{}); err != nil || len(h) != 0 {
 		t.Fatal(h, err)
+	}
+	w("parole.txt", "città cittàdina Città\n")
+	for _, c := range []struct {
+		opt  Options
+		want [][2]int
+	}{
+		{Options{}, [][2]int{{0, 6}, {7, 13}, {18, 24}}},
+		{Options{Case: true}, [][2]int{{0, 6}, {7, 13}}},
+		{Options{Word: true}, [][2]int{{0, 6}, {18, 24}}},
+		{Options{Case: true, Word: true}, [][2]int{{0, 6}}},
+	} {
+		h, err := Text(context.Background(), dir, "città", c.opt)
+		if err != nil || len(h) != 1 || !reflect.DeepEqual(h[0].Matches, c.want) {
+			t.Fatalf("%+v: %+v %v", c.opt, h, err)
+		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/andreadebortoli2/egg/internal/theme"
@@ -14,7 +15,24 @@ type Item struct {
 	Label  string
 	Detail string // testo secondario a destra
 	Value  any
+	Marks  [][2]int // parti dell'etichetta da evidenziare, da byte a byte
 }
+
+// Toggle è un'opzione da accendere o spegnere, mostrata sotto il campo.
+type Toggle struct {
+	Label, Key string
+	On         bool
+}
+
+func (t Toggle) text() string {
+	box := "[ ] "
+	if t.On {
+		box = "[x] "
+	}
+	return box + t.Label + " " + t.Key
+}
+
+const toggleGap = "    "
 
 type source []Item
 
@@ -32,11 +50,12 @@ const (
 )
 
 type Palette struct {
-	Title  string
-	Hint   string // mostrato quando il campo è vuoto
-	Note   string // stato o errore, sotto il campo
-	Input  Input
-	Prompt bool // solo testo, senza elenco
+	Title   string
+	Hint    string // mostrato quando il campo è vuoto
+	Note    string // stato o errore, sotto il campo
+	Input   Input
+	Prompt  bool // solo testo, senza elenco
+	Toggles []Toggle
 
 	// Query estrae dal campo il testo con cui filtrare; nil lo usa tutto.
 	Query func(string) string
@@ -93,6 +112,25 @@ func (p *Palette) move(d int) {
 		p.top = p.sel - maxRows + 1
 	}
 	p.top = max(0, min(p.top, len(p.list)-maxRows))
+}
+
+// Reset torna alla prima voce.
+func (p *Palette) Reset() { p.sel, p.top = 0, 0 }
+
+// ToggleAt restituisce il tasto dell'opzione nella cella x, y del riquadro.
+func (p *Palette) ToggleAt(x, y int) string {
+	if y != 2 {
+		return ""
+	}
+	from := 2
+	for _, t := range p.Toggles {
+		to := from + ansi.StringWidth(t.text())
+		if x >= from && x < to {
+			return t.Key
+		}
+		from = to + len(toggleGap)
+	}
+	return ""
 }
 
 func (p *Palette) Scroll(d int) { p.move(d) }
@@ -153,6 +191,20 @@ func (p *Palette) View(w, maxH int) (lines []string, cx, cy int) {
 		text = theme.SGR(theme.Dim, bg, false) + theme.Fit(p.Hint, inner)
 	}
 	lines = append(lines, row(text))
+	if len(p.Toggles) > 0 {
+		var sb strings.Builder
+		for i, t := range p.Toggles {
+			c := theme.Dim
+			if t.On {
+				c = theme.Accent
+			}
+			if i > 0 {
+				sb.WriteString(toggleGap)
+			}
+			sb.WriteString(theme.SGR(c, bg, t.On) + t.text())
+		}
+		lines = append(lines, row(theme.Fit(sb.String(), inner)))
+	}
 	if p.Note != "" {
 		lines = append(lines, row(theme.SGR(theme.Dim, bg, false)+theme.Fit(theme.Clean(p.Note), inner)))
 	}
@@ -174,15 +226,22 @@ func (p *Palette) View(w, maxH int) (lines []string, cx, cy int) {
 }
 
 func itemRow(it Item, hits []int, w int, bg theme.RGB) string {
-	normal, hot := theme.SGR(theme.Fg, bg, false), theme.SGR(theme.Accent, bg, true)
+	normal, hot, mark := theme.SGR(theme.Fg, bg, false), theme.SGR(theme.Accent, bg, true), theme.SGR(theme.Fg, theme.MatchBg, true)
 	detail := theme.Clean(it.Detail)
 	if detail != "" {
 		detail = " " + theme.FitLeft(detail, min(w/2, len([]rune(detail))))
 	}
 	var sb strings.Builder
 	sb.WriteString(normal)
-	h := 0
+	h, k, marked := 0, 0, false
 	for i, r := range it.Label {
+		for k < len(it.Marks) && i >= it.Marks[k][1] {
+			k++
+		}
+		if in := k < len(it.Marks) && i >= it.Marks[k][0]; in != marked {
+			marked = in
+			sb.WriteString(map[bool]string{true: mark, false: normal}[in])
+		}
 		on := h < len(hits) && hits[h] == i
 		if on {
 			h++
@@ -192,6 +251,9 @@ func itemRow(it Item, hits []int, w int, bg theme.RGB) string {
 		if on {
 			sb.WriteString(normal)
 		}
+	}
+	if marked {
+		sb.WriteString(normal)
 	}
 	return theme.Bar(sb.String(), theme.SGR(theme.Dim, bg, false)+detail, w)
 }

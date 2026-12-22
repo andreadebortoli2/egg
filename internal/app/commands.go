@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -168,6 +169,10 @@ func (m *Model) openPalette(text string) tea.Cmd {
 		changed := next != mode
 		mode = next
 		p.Unfiltered = mode == modeText
+		p.Toggles = nil
+		if mode == modeText {
+			p.Toggles = []palette.Toggle{{Label: "Maiuscole/minuscole", Key: keyCase, On: m.searchOpt.Case}, {Label: "Parola intera", Key: keyWord, On: m.searchOpt.Word}}
+		}
 		switch mode {
 		case modeCommands:
 			if changed {
@@ -199,8 +204,29 @@ func (m *Model) openPalette(text string) tea.Cmd {
 		}
 		return nil
 	}
+	o.key = func(k string) (tea.Cmd, bool) {
+		if mode != modeText {
+			return nil, false
+		}
+		switch k {
+		case keyCase:
+			m.searchOpt.Case = !m.searchOpt.Case
+		case keyWord:
+			m.searchOpt.Word = !m.searchOpt.Word
+		default:
+			return nil, false
+		}
+		p.Reset()
+		return o.change(p.Input.Value()), true
+	}
 	return o.change(text)
 }
+
+// Opzioni della ricerca nel testo, con i tasti di VS Code.
+const (
+	keyCase = "alt+c"
+	keyWord = "alt+w"
+)
 
 func (m *Model) commandItems() []palette.Item {
 	var items []palette.Item
@@ -254,27 +280,51 @@ func (m *Model) searchText(msg searchTickMsg) tea.Cmd {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.overlay.cancel = cancel
-	root := m.root
+	root, opt, w := m.root, m.searchOpt, m.boxW()-4
 	return func() tea.Msg {
-		hits, err := search.Text(ctx, root, msg.query)
+		hits, err := search.Text(ctx, root, msg.query, opt)
 		if err != nil {
 			return itemsMsg{msg.seq, nil, err.Error()}
 		}
 		items := make([]palette.Item, len(hits))
 		for i, h := range hits {
-			text := h.Text
-			if len(text) > 300 { // righe minificate
-				from := max(0, h.Col-40)
-				text = strings.ToValidUTF8(text[from:min(len(text), from+300)], "")
-			}
-			items[i] = palette.Item{Label: strings.TrimSpace(text), Detail: fmt.Sprintf("%s:%d", h.Path, h.Line+1), Value: h}
+			detail := fmt.Sprintf("%s:%d", h.Path, h.Line+1)
+			label, marks := hitLabel(h, w-min(w/2, len(detail))-2)
+			items[i] = palette.Item{Label: label, Detail: detail, Value: h, Marks: marks}
 		}
-		note := fmt.Sprintf("%d righe trovate", len(hits))
+		note := plural(len(hits), "riga trovata", "righe trovate")
 		if len(hits) >= search.MaxResults {
 			note = fmt.Sprintf("Prime %d righe: restringi la ricerca", len(hits))
 		}
 		return itemsMsg{msg.seq, items, note}
 	}
+}
+
+// hitLabel prepara la riga trovata per l'elenco: senza indentazione e, se la
+// prima occorrenza non starebbe in room celle, tagliata all'inizio.
+func hitLabel(h search.Hit, room int) (string, [][2]int) {
+	text := h.Text
+	from := min(len(text)-len(strings.TrimLeft(text, " \t")), h.Col)
+	prefix := ""
+	if h.End-from > room {
+		if cut := h.Col - max(0, min(20, (room-(h.End-h.Col))/2)); cut > from {
+			from, prefix = cut, "…"
+			for from < h.Col && !utf8.RuneStart(text[from]) {
+				from++
+			}
+		}
+	}
+	to := min(len(text), from+300) // righe minificate
+	for to < len(text) && !utf8.RuneStart(text[to]) {
+		to--
+	}
+	var marks [][2]int
+	for _, x := range h.Matches {
+		if x[0] < to && x[1] > from {
+			marks = append(marks, [2]int{max(x[0], from) - from + len(prefix), min(x[1], to) - from + len(prefix)})
+		}
+	}
+	return prefix + text[from:to], marks
 }
 
 // ---- ctrl+o ----

@@ -83,6 +83,7 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 | `f10` | Comandi base (anche con un clic su `f10 aiuto` in alto a destra) |
 | `ctrl+o` | Apri una repo recente o un percorso |
 | `ctrl+p` | Cerca un file; `>` comandi; `%` testo nella repo |
+| `alt+c`, `alt+w` | Nella ricerca `%`: distingui maiuscole/minuscole, solo parole intere (anche con un clic) |
 | `ctrl+ò`, `f12` | Apri il terminale nella repo; di nuovo per chiuderlo |
 | `ctrl+n`, `alt+n` | Nuovo file, nuova cartella |
 | `alt+su`, `alt+giù` | Sposta la riga o le righe selezionate |

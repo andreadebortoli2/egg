@@ -97,3 +97,42 @@ func TestAiuto(t *testing.T) {
 	h.keys("f10", "ctrl+p") // una scorciatoia funziona subito
 	h.see("Palette")
 }
+
+func TestOpzioniRicerca(t *testing.T) {
+	h := openText(t, "Città città cittadina\n\t\tcitta\n"+strings.Repeat("è ", 200)+"citta\n")
+	h.send(tea.WindowSizeMsg{Width: 100, Height: 30})
+	h.keys("ctrl+p")
+	h.typ("%citta")
+	h.see("3 righe trovate")
+	h.see("[ ] Parola intera")
+	// la parola è visibile ed evidenziata anche in fondo a una riga lunga
+	mark := theme.SGR(theme.Fg, theme.MatchBg, true) + "citta"
+	if n := strings.Count(h.m.View().Content, "citta"); n < 4 {
+		t.Fatal("occorrenze visibili", n)
+	}
+	if n := strings.Count(h.m.View().Content, mark); n != 3 {
+		t.Fatal("evidenziate", n)
+	}
+	h.keys("alt+w")
+	h.see("[x] Parola intera")
+	h.see("2 righe trovate")
+	h.keys("alt+w", "ctrl+a")
+	h.typ("%CITTA")
+	h.see("3 righe trovate")
+	h.keys("alt+c")
+	h.see("[x] Maiuscole/minuscole")
+	h.see("0 righe trovate")
+	h.send(tea.MouseClickMsg{X: h.m.boxX() + 3, Y: boxY + 2, Button: tea.MouseLeft})
+	h.see("[ ] Maiuscole/minuscole")
+	h.see("3 righe trovate")
+	for i, l := range strings.Split(h.m.View().Content, "\n") {
+		if w := ansi.StringWidth(l); w != 100 {
+			t.Fatalf("riga %d larga %d", i, w)
+		}
+	}
+	h.keys("ctrl+a")
+	h.typ(">esci") // fuori dalla ricerca le opzioni spariscono
+	if strings.Contains(ansi.Strip(h.m.View().Content), "Parola intera") {
+		t.Fatal("opzioni ancora visibili")
+	}
+}

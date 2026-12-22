@@ -53,6 +53,7 @@ type Hit struct {
 	Line     int
 	Col, End int
 	Text     string
+	Matches  [][2]int // tutte le occorrenze nella riga, da byte a byte
 }
 
 type rgText struct {
@@ -68,13 +69,26 @@ func (t rgText) String() string {
 	return string(b)
 }
 
-// Text cerca una stringa letterale. Le maiuscole contano solo se presenti
-// nella ricerca.
-func Text(ctx context.Context, dir, query string) ([]Hit, error) {
+// Options restringe la ricerca nel testo.
+type Options struct {
+	Case bool // distingue maiuscole e minuscole
+	Word bool // solo parole intere
+}
+
+// Text cerca una stringa letterale.
+func Text(ctx context.Context, dir, query string, opt Options) ([]Hit, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "rg", "--no-config", "--json", "--fixed-strings", "--smart-case",
-		"--hidden", "--glob", "!.git", "-e", query, ".")
+	args := []string{"--no-config", "--json", "--fixed-strings", "--hidden", "--glob", "!.git"}
+	if opt.Case {
+		args = append(args, "--case-sensitive")
+	} else {
+		args = append(args, "--ignore-case")
+	}
+	if opt.Word {
+		args = append(args, "--word-regexp")
+	}
+	cmd := exec.CommandContext(ctx, "rg", append(args, "-e", query, ".")...)
 	cmd.Dir = dir
 	var errb bytes.Buffer
 	cmd.Stderr = &errb
@@ -110,10 +124,14 @@ func Text(ctx context.Context, dir, query string) ([]Hit, error) {
 			continue
 		}
 		s := m.Data.Submatches[0]
+		all := make([][2]int, len(m.Data.Submatches))
+		for i, x := range m.Data.Submatches {
+			all[i] = [2]int{x.Start, x.End}
+		}
 		hits = append(hits, Hit{
 			Path: strings.TrimPrefix(filepath.ToSlash(m.Data.Path.String()), "./"),
 			Line: m.Data.LineNumber - 1, Col: s.Start, End: s.End,
-			Text: strings.TrimRight(m.Data.Lines.String(), "\r\n"),
+			Text: strings.TrimRight(m.Data.Lines.String(), "\r\n"), Matches: all,
 		})
 	}
 	parent := ctx.Err()

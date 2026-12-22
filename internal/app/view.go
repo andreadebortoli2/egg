@@ -407,6 +407,10 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 			m.closeOverlay()
 			return nil
 		}
+		if k := o.ToggleAt(x, y); k != "" && ms.Button == tea.MouseLeft {
+			cmd, _ := o.key(k)
+			return cmd
+		}
 		if ms.Button == tea.MouseLeft && o.ClickRow(y) {
 			it, ok := o.Selected()
 			m.closeOverlay()

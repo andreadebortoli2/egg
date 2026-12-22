@@ -16,6 +16,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/git"
 	"github.com/andreadebortoli2/egg/internal/lsp"
 	"github.com/andreadebortoli2/egg/internal/palette"
+	"github.com/andreadebortoli2/egg/internal/search"
 	"github.com/andreadebortoli2/egg/internal/shell"
 	"github.com/andreadebortoli2/egg/internal/theme"
 	"github.com/andreadebortoli2/egg/internal/tree"
@@ -104,6 +105,8 @@ type Model struct {
 	overlay *overlay
 	seq     int // numera le ricerche della palette
 	dialog  *dialog
+
+	searchOpt search.Options // scelte per la ricerca nel testo
 
 	finding    bool
 	findInput  palette.Input
