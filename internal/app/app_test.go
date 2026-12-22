@@ -283,6 +283,53 @@ func TestPalette(t *testing.T) {
 	h.text("package app\n\nfunc Due() {}\n")
 }
 
+func TestChiudiTabColMouse(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")
+	write(t, a, "a")
+	write(t, b, "b")
+	h := start(t, dir, a)
+	h.typ("X")
+	h.run(h.m.open(b, nil))
+	click := func(i, fromEnd int) {
+		h.send(tea.MouseClickMsg{X: h.m.mainX() + h.m.tabSpans()[i].to - fromEnd, Y: 1, Button: tea.MouseLeft})
+	}
+	click(0, 5) // sul nome: cambia tab
+	if len(h.m.docs) != 2 || h.m.active != 0 {
+		t.Fatal("il clic sul nome non deve chiudere")
+	}
+	click(1, 2) // sulla ×
+	if len(h.m.docs) != 1 || h.m.doc().path != a {
+		t.Fatal("tab sbagliato")
+	}
+	h.typ("Y")
+	click(0, 2)
+	if len(h.m.docs) != 0 {
+		t.Fatal("non chiuso")
+	}
+	if got := read(t, a); !strings.Contains(got, "Y") {
+		t.Fatalf("chiuso senza salvare: %q", got)
+	}
+}
+
+func TestFormatta(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.go")
+	write(t, f, "package a\r\nfunc  f( ){\r\n}\r\n")
+	h := start(t, dir, f)
+	h.send(tea.KeyPressMsg{Code: 'f', Mod: tea.ModAlt | tea.ModShift})
+	h.text("package a\n\nfunc f() {\n}\n")
+	h.autosave()
+	onDisk(t, f, "package a\r\n\r\nfunc f() {\r\n}\r\n")
+	h.keys("ctrl+z")
+	h.text("package a\nfunc  f( ){\n}\n")
+	h.typ("(") // sintassi errata: il testo non si tocca
+	before := h.m.doc().ed.Buf.String()
+	h.send(tea.KeyPressMsg{Code: 'f', Mod: tea.ModAlt | tea.ModShift})
+	h.text(before)
+	h.see("Formattazione non riuscita")
+}
+
 func TestFileDaAlbero(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "a.txt"), "a")

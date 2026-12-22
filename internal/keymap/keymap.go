@@ -22,6 +22,7 @@ const (
 	NextTab
 	PrevTab
 	CloseTab
+	Format
 	Save
 	Quit
 )
@@ -47,7 +48,9 @@ var keys = map[string]Action{
 	"ctrl+pgup":    PrevTab,
 	"ctrl+w":       CloseTab,
 	"ctrl+s":       Save,
-	"ctrl+q":       Quit,
+	// i terminali senza protocollo Kitty mandano la maiuscola
+	"alt+shift+f": Format, "alt+F": Format,
+	"ctrl+q": Quit,
 }
 
 func Lookup(key string) Action { return keys[key] }

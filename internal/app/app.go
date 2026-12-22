@@ -15,6 +15,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/editor"
 	"github.com/andreadebortoli2/egg/internal/git"
 	"github.com/andreadebortoli2/egg/internal/palette"
+	"github.com/andreadebortoli2/egg/internal/shell"
 	"github.com/andreadebortoli2/egg/internal/tree"
 	"github.com/andreadebortoli2/egg/internal/workspace"
 )
@@ -118,6 +119,10 @@ type Model struct {
 	gitStamp  string
 	statusRun bool
 	statusReq bool
+
+	pane      *shell.Pane // terminale aperto, nil se non c'è
+	paneBusy  bool        // apertura in corso
+	headerBtn [2]int      // colonne del pulsante che chiude il terminale
 
 	drag      dragKind
 	lastClick time.Time

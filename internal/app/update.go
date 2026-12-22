@@ -117,6 +117,13 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		if m.overlay != nil && msg.seq == m.seq && m.overlay.change != nil {
 			return m.overlay.change(m.overlay.Input.Value())
 		}
+	case paneMsg:
+		m.paneBusy, m.pane = false, msg.pane
+		if msg.err != nil {
+			m.fail("Terminale: " + msg.err.Error())
+		}
+	case formattedMsg:
+		m.onFormatted(msg)
 	case shellDoneMsg:
 		return m.refresh()
 	}
@@ -428,6 +435,8 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		return nil
 	}
 	switch a {
+	case keymap.Format:
+		return m.format()
 	case keymap.Copy:
 		return copyText(b.Copy())
 	case keymap.AddNext:

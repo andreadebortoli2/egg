@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
+	"github.com/andreadebortoli2/egg/internal/format"
 	"github.com/andreadebortoli2/egg/internal/git"
 	"github.com/andreadebortoli2/egg/internal/keymap"
 	"github.com/andreadebortoli2/egg/internal/palette"
@@ -58,7 +59,7 @@ func (m *Model) commands() []command {
 	act := func(a keymap.Action) func() tea.Cmd { return func() tea.Cmd { return m.do(a) } }
 	return []command{
 		{"Apri cartella o repository", "ctrl+o", act(keymap.OpenRepo), false},
-		{"Apri terminale nella repo", "ctrl+ò", act(keymap.Terminal), false},
+		{"Apri o chiudi terminale nella repo", "ctrl+ò", act(keymap.Terminal), false},
 		{"Cerca testo nella repo", "ctrl+p %", func() tea.Cmd { return m.openPalette("%") }, false},
 		{"Git: modifiche (diff)", "ctrl+shift+g", act(keymap.Changes), true},
 		{"Git: pull", "", func() tea.Cmd { return m.runGit("Pull", (*git.Repo).Pull, nil) }, true},
@@ -76,6 +77,7 @@ func (m *Model) commands() []command {
 		{"File: elimina", "", func() tea.Cmd { return m.askDelete(m.currentPath()) }, false},
 		{"File: salva", "ctrl+s", act(keymap.Save), false},
 		{"File: chiudi tab", "ctrl+w", act(keymap.CloseTab), false},
+		{"Formatta file", "alt+shift+f", act(keymap.Format), false},
 		{"Trova nel file", "ctrl+f", act(keymap.Find), false},
 		{"Vai alla riga", "ctrl+g", act(keymap.GotoLine), false},
 		{"Seleziona prossima ripetizione", "ctrl+d", act(keymap.AddNext), false},
@@ -565,19 +567,94 @@ func (m *Model) onFileOp(msg fileOpMsg) tea.Cmd {
 
 // ---- terminale ----
 
+type (
+	paneMsg struct {
+		pane *shell.Pane
+		err  error
+	}
+	shellDoneMsg struct{ err error }
+)
+
+func (m *Model) paneOpen() bool {
+	if m.pane != nil && !m.pane.Alive() {
+		m.pane = nil // chiuso dall'utente
+	}
+	return m.pane != nil
+}
+
+// terminal apre il terminale nella repo, o lo chiude se è già aperto.
 func (m *Model) terminal() tea.Cmd {
+	if m.paneBusy {
+		return nil
+	}
+	if m.paneOpen() {
+		if err := m.pane.Close(); err != nil {
+			m.fail("Terminale non chiuso: " + err.Error())
+			return nil
+		}
+		m.pane = nil
+		return nil
+	}
 	return m.flush(func() tea.Cmd {
 		dir := m.root
-		if cmd := shell.Pane(dir); cmd != nil {
+		if shell.HasPanes() {
+			m.paneBusy = true
 			return func() tea.Msg {
-				if out, err := cmd.CombinedOutput(); err != nil {
-					return failMsg("Terminale non aperto: " + err.Error() + " " + string(out))
-				}
-				return nil
+				p, err := shell.Open(dir)
+				return paneMsg{p, err}
 			}
 		}
 		return tea.ExecProcess(shell.Full(dir), func(err error) tea.Msg { return shellDoneMsg{err} })
 	})
 }
 
-type shellDoneMsg struct{ err error }
+// ---- formattazione ----
+
+type formattedMsg struct {
+	d         *doc
+	version   uint64
+	out, tool string
+	err       error
+}
+
+// format riscrive il file aperto con il formatter del suo linguaggio.
+func (m *Model) format() tea.Cmd {
+	d := m.doc()
+	if d == nil {
+		return nil
+	}
+	if d.ed.ReadOnly != "" {
+		m.fail("Sola lettura: " + d.ed.ReadOnly)
+		return nil
+	}
+	m.info("Formatto…")
+	root, path, text, v, indent := m.root, d.path, d.ed.Buf.String(), d.ed.Buf.Version(), d.ed.Buf.IndentUnit()
+	return func() tea.Msg {
+		out, tool, err := format.Source(root, path, text, indent)
+		return formattedMsg{d, v, out, tool, err}
+	}
+}
+
+func (m *Model) onFormatted(msg formattedMsg) {
+	d := msg.d
+	switch {
+	case m.docIndex(d) < 0:
+	case msg.err != nil && strings.Contains(msg.err.Error(), "\n"):
+		m.message = ""
+		m.dialog = &dialog{"Formattazione non riuscita", msg.err.Error(), nil}
+	case msg.err != nil:
+		m.fail("Formattazione non riuscita: " + msg.err.Error())
+	case d.ed.Buf.Version() != msg.version:
+		m.fail("Il testo è cambiato durante la formattazione: riprova")
+	case strings.TrimSpace(msg.out) == "" && strings.TrimSpace(d.ed.Buf.String()) != "":
+		m.fail(msg.tool + " non ha restituito nulla: testo lasciato com'era")
+	default:
+		d.ed.Buf.Reload(strings.Split(buffer.NormalizeNewlines(msg.out), "\n"))
+		d.ed.Reveal()
+		if d.ed.Buf.Version() == msg.version {
+			m.info("Già formattato (" + msg.tool + ")")
+		} else {
+			m.info("Formattato con " + msg.tool)
+		}
+	}
+}

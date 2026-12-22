@@ -26,7 +26,8 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 |---|---|
 | `ctrl+o` | Apri una repo recente o un percorso |
 | `ctrl+p` | Cerca un file; `>` comandi; `%` testo nella repo |
-| `ctrl+ò`, `f12` | Terminale nella repo |
+| `ctrl+ò`, `f12` | Apri il terminale nella repo; di nuovo per chiuderlo |
+| `alt+shift+f` | Formatta il file |
 | `ctrl+d` | Seleziona la prossima ripetizione |
 | `ctrl+shift+l` | Seleziona tutte le ripetizioni |
 | `ctrl+c`, `ctrl+x`, `ctrl+v` | Copia, taglia, incolla (senza selezione: la riga) |
@@ -37,6 +38,10 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 | `ctrl+pgup`, `ctrl+pgdn` | Cambia tab |
 | `ctrl+s`, `ctrl+w`, `ctrl+q` | Salva, chiudi tab, esci |
 | `alt+clic` | Aggiungi un cursore |
+
+I tab si chiudono anche con un clic sulla `×` o con il tasto centrale; il terminale con `terminale ×` in alto a destra. `ctrl+ò` lo chiude anche da dentro il pannello, quando PowerShell è al prompt. Chiuderlo termina i programmi in esecuzione al suo interno.
+
+Per formattare egg usa: gofmt per Go, Pint del progetto per PHP, ruff o black per Python, Prettier (del progetto, poi globale) per JS, TS, CSS, HTML, Vue, Markdown, YAML e JSON. Il JSON funziona anche senza Prettier.
 
 Nell'albero: `invio` apre, `n` crea (con `/` finale una cartella), `r` rinomina, `canc` sposta nel Cestino.
 

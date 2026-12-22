@@ -134,6 +134,13 @@ func (m *Model) header() string {
 		}
 		right += " "
 	}
+	m.headerBtn = [2]int{}
+	if m.paneOpen() {
+		label := " terminale × "
+		end := m.w - ansi.StringWidth(right)
+		m.headerBtn = [2]int{end - ansi.StringWidth(label), end}
+		right = theme.SGR(theme.Teal, theme.Raised, false) + label + theme.SGR(theme.Fg, bg, false) + right
+	}
 	return theme.Bar(left, right, m.w)
 }
 
@@ -185,6 +192,9 @@ func (m *Model) main() []string {
 	return out
 }
 
+// closeLabel è il pulsante che chiude un tab, in fondo alla sua etichetta.
+const closeLabel = " × "
+
 type tabSpan struct {
 	from, to int // colonne nell'area dei tab
 	label    string
@@ -211,7 +221,7 @@ func (m *Model) tabSpans() []tabSpan {
 		case d.dirty() || d.saving:
 			mark = "●"
 		}
-		label := " " + theme.Clean(n) + " " + mark + " "
+		label := " " + theme.Clean(n) + " " + mark + closeLabel
 		spans[i] = tabSpan{x, x + ansi.StringWidth(label), label}
 		x = spans[i].to
 	}
@@ -354,6 +364,12 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		return nil
 	}
 	m.message = ""
+	if ms.Y == 0 {
+		if ms.X >= m.headerBtn[0] && ms.X < m.headerBtn[1] {
+			return m.terminal()
+		}
+		return nil
+	}
 	if ms.X < m.sideW() {
 		y := ms.Y - bodyY
 		if ms.Button != tea.MouseLeft || y < 0 || y >= m.bodyH() {
@@ -378,7 +394,8 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 	if ms.Y == 1 && !m.changes {
 		for i, s := range m.tabSpans() {
 			if x := ms.X - m.mainX(); x >= s.from && x < s.to {
-				if ms.Button == tea.MouseMiddle {
+				onClose := x >= s.to-ansi.StringWidth(closeLabel) && ms.Button == tea.MouseLeft
+				if onClose || ms.Button == tea.MouseMiddle {
 					return m.closeDoc(m.docs[i])
 				}
 				m.focus = onEditor
