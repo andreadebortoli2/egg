@@ -14,6 +14,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/diffview"
 	"github.com/andreadebortoli2/egg/internal/editor"
 	"github.com/andreadebortoli2/egg/internal/git"
+	"github.com/andreadebortoli2/egg/internal/lsp"
 	"github.com/andreadebortoli2/egg/internal/palette"
 	"github.com/andreadebortoli2/egg/internal/shell"
 	"github.com/andreadebortoli2/egg/internal/tree"
@@ -124,6 +125,14 @@ type Model struct {
 	paneBusy  bool        // apertura in corso
 	headerBtn [2]int      // colonne del pulsante che chiude il terminale
 
+	lsp       *lsp.Manager // nil se spento
+	lspDocs   map[*doc]*lspDoc
+	lspSeq    int
+	lspCancel context.CancelFunc
+	comp      *completion
+	hover     string // riquadro informativo aperto
+	jumps     []jump // da dove si è saltati
+
 	drag      dragKind
 	lastClick time.Time
 	lastPos   buffer.Pos
@@ -145,7 +154,7 @@ func New(root, file, stateFile string) *Model {
 }
 
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(m.enterRepo(m.root), m.tick())
+	return tea.Batch(m.enterRepo(m.root), m.tick(), m.waitLSP())
 }
 
 func (m *Model) doc() *doc {
@@ -182,6 +191,7 @@ func (m *Model) enterRepo(root string) tea.Cmd {
 	m.finding, m.focus, m.gitStamp = false, onSidebar, ""
 	m.statusRun, m.statusReq = false, false
 	m.closeOverlay()
+	m.resetLSP()
 	return tea.Batch(m.loadState(), m.loadTree(), m.findRepo())
 }
 

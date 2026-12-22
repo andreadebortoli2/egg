@@ -361,6 +361,9 @@ func (m *Model) onGitDone(msg gitDoneMsg) tea.Cmd {
 	if msg.gen != m.gen {
 		return nil
 	}
+	if msg.err == nil && (msg.name == "Pull" || msg.name == "Checkout") {
+		m.restartLSP() // i file chiusi sono cambiati senza che i server lo sappiano
+	}
 	cmd := m.refresh()
 	if msg.err == nil && msg.then != nil {
 		cmd = tea.Batch(cmd, msg.then())

@@ -4,11 +4,67 @@ Editor da terminale per lavorare sulle repository git, scritto in Go.
 
 ## Installazione
 
-Servono Go 1.27, `git` e [`ripgrep`](https://github.com/BurntSushi/ripgrep) (`scoop install ripgrep`).
+### 1. Programmi necessari
+
+| Programma | A cosa serve | winget | scoop |
+|---|---|---|---|
+| Go 1.27 o successivo | Compilare egg | `winget install GoLang.Go` | `scoop install go` |
+| Git | Repository, diff, branch | `winget install Git.Git` | `scoop install git` |
+| ripgrep | Ricerca di file e testo | `winget install BurntSushi.ripgrep.MSVC` | `scoop install ripgrep` |
+
+Consigliati:
+
+| Programma | A cosa serve | winget | scoop |
+|---|---|---|---|
+| Windows Terminal 1.25 o successivo | Tutte le scorciatoie e il pannello di `ctrl+ò` | `winget install Microsoft.WindowsTerminal` | |
+| PowerShell 7 | Shell del pannello (altrimenti quella di Windows) | `winget install Microsoft.PowerShell` | `scoop install pwsh` |
+| Node.js LTS | Language server e Prettier | `winget install OpenJS.NodeJS.LTS` | `scoop install nodejs-lts` |
+
+### 2. egg
+
+```powershell
+git clone https://github.com/andreadebortoli2/egg.git
+```
+
+```powershell
+cd egg
+```
 
 ```powershell
 go install .
 ```
+
+Le librerie Go si scaricano da sole. `egg.exe` finisce in `%USERPROFILE%\go\bin`, che deve essere nel `PATH`. Per aggiornare: `git pull`, poi di nuovo `go install .` con egg chiuso.
+
+### 3. Language server (facoltativi)
+
+Danno suggerimenti, problemi e definizioni. egg avvia da solo quelli che trova nel `PATH`; senza, l'editor funziona lo stesso.
+
+| File | Server | Installazione |
+|---|---|---|
+| PHP | intelephense | `npm install -g intelephense` |
+| JS, TS | TypeScript 7, che ha il server integrato | `npm install -g typescript` |
+| Python | pyright | `npm install -g pyright` |
+| Go | gopls | `go install golang.org/x/tools/gopls@latest` |
+| HTML, CSS, JSON, Blade (solo i tag HTML) | vscode-langservers-extracted | `npm install -g vscode-langservers-extracted` |
+
+Tutti quelli su npm insieme:
+
+```powershell
+npm install -g intelephense typescript pyright vscode-langservers-extracted
+```
+
+Se presenti, egg usa anche phpactor, basedpyright e, con TypeScript 5 o 6, typescript-language-server o vtsls.
+
+### 4. Formatter (facoltativi)
+
+Servono per `alt+shift+f`. Go e JSON funzionano senza installare nulla.
+
+| File | Formatter | Installazione |
+|---|---|---|
+| PHP | Pint, nel progetto | `composer require laravel/pint --dev` |
+| JS, TS, CSS, HTML, Vue, Markdown, YAML | Prettier, nel progetto o globale | `npm install -g prettier` |
+| Python | ruff (o black) | `winget install astral-sh.ruff` oppure `scoop install ruff` |
 
 ## Uso
 
@@ -37,11 +93,13 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 | `ctrl+shift+g` | Modifiche e diff |
 | `ctrl+pgup`, `ctrl+pgdn` | Cambia tab |
 | `ctrl+s`, `ctrl+w`, `ctrl+q` | Salva, chiudi tab, esci |
+| `ctrl+spazio` | Suggerimenti (compaiono anche scrivendo; `invio` o `tab` accetta) |
+| `f1` | Informazioni sul simbolo e sul problema sotto il cursore |
+| `f3`, `ctrl+clic` | Vai alla definizione; `shift+f3` torna indietro |
+| `f8` | Prossimo problema |
 | `alt+clic` | Aggiungi un cursore |
 
 I tab si chiudono anche con un clic sulla `×` o con il tasto centrale; il terminale con `terminale ×` in alto a destra. `ctrl+ò` lo chiude anche da dentro il pannello, quando PowerShell è al prompt. Chiuderlo termina i programmi in esecuzione al suo interno.
-
-Per formattare egg usa: gofmt per Go, Pint del progetto per PHP, ruff o black per Python, Prettier (del progetto, poi globale) per JS, TS, CSS, HTML, Vue, Markdown, YAML e JSON. Il JSON funziona anche senza Prettier.
 
 Nell'albero: `invio` apre, `n` crea (con `/` finale una cartella), `r` rinomina, `canc` sposta nel Cestino.
 
@@ -51,10 +109,16 @@ Pull, fetch --prune, checkout, branch -d, commit e push sono in `ctrl+p` `>`. eg
 
 `ctrl+shift+l` e `ctrl+shift+g` richiedono un terminale che distingua questi tasti, come Windows Terminal 1.25. Altrimenti le stesse azioni sono nella palette.
 
+## Language server
+
+La barra di stato mostra il server del file aperto: `…` in avvio, `✗` se manca o si è fermato. Dopo un pull o un checkout i server ripartono; per farlo a mano c'è «Riavvia i language server» nella palette.
+
 ## Sviluppo
 
 ```powershell
 go test ./...
 ```
+
+`EGG_TEST_LSP=1` prova anche i language server installati, `EGG_TEST_WT=1` apre e chiude una finestra di Windows Terminal.
 
 Lo stato (repo recenti e tab) è in `%APPDATA%\egg\state.json`.

@@ -86,6 +86,9 @@ func (m *Model) View() tea.View {
 	case m.focus == onEditor && !m.changes && m.doc() != nil:
 		cx, cy, cursor = m.doc().ed.Cursor()
 		cx, cy = cx+m.mainX(), cy+bodyY
+		if cursor {
+			m.popup(lines, cx, cy)
+		}
 	}
 	if cursor {
 		v.Cursor = tea.NewCursor(cx, cy)
@@ -94,6 +97,45 @@ func (m *Model) View() tea.View {
 	}
 	v.SetContent(strings.Join(lines, theme.Reset+"\n") + theme.Reset)
 	return v
+}
+
+// popup disegna suggerimenti o informazioni accanto al cursore: sotto se c'è
+// posto, altrimenti sopra.
+func (m *Model) popup(lines []string, cx, cy int) {
+	below, above := m.h-2-cy, cy-bodyY
+	room := below
+	if below < 5 && above > below {
+		room = above
+	}
+	var box []string
+	switch {
+	case m.hover != "":
+		box = m.hoverView(m.mainW(), room)
+	case m.comp != nil:
+		b := m.comp.d.ed.Buf
+		typed := b.Line(m.comp.line)[m.comp.start:max(m.comp.start, b.Primary().Head.Col)]
+		cx -= ansi.StringWidth(theme.Clean(typed)) + 3
+		box = m.comp.view(m.mainW(), room)
+	}
+	if len(box) == 0 {
+		return
+	}
+	y := cy + 1
+	if room != below {
+		y = cy - len(box)
+	}
+	w := ansi.StringWidth(box[0])
+	overlayAt(lines, box, max(m.mainX(), min(cx, m.w-w)), y, w, m.w)
+}
+
+// overlayAt disegna box, largo w, sopra le righe dello schermo.
+func overlayAt(lines, box []string, x, y, w, total int) {
+	for i, b := range box {
+		if y+i < len(lines) {
+			l := lines[y+i]
+			lines[y+i] = ansi.Cut(l, 0, x) + theme.Reset + b + theme.Reset + ansi.Cut(l, x+w, total)
+		}
+	}
 }
 
 func (m *Model) boxW() int { return min(100, m.w-4) }
@@ -105,14 +147,7 @@ const boxY = 2
 
 func (m *Model) place(lines, box []string) (x, y int) {
 	x, y = m.boxX(), boxY
-	w := m.boxW()
-	for i, b := range box {
-		if y+i >= len(lines) {
-			break
-		}
-		l := lines[y+i]
-		lines[y+i] = ansi.Cut(l, 0, x) + theme.Reset + b + theme.Reset + ansi.Cut(l, x+w, m.w)
-	}
+	overlayAt(lines, box, x, y, m.boxW(), m.w)
 	return x, y
 }
 
@@ -286,6 +321,9 @@ func (m *Model) status() (string, int) {
 		left = normal + " invio apri  n nuovo  r rinomina  canc elimina  esc editor"
 	case d != nil:
 		left = normal + " " + theme.Clean(m.rel(d.path))
+		if ds := d.ed.DiagsAt(d.ed.Buf.Primary().Head.Line); len(ds) > 0 {
+			left = theme.SGR(ds[0].Color(), bg, false) + " " + theme.Clean(ds[0].Message)
+		}
 	}
 	right := ""
 	if d != nil && !m.changes {
@@ -305,7 +343,7 @@ func (m *Model) status() (string, int) {
 		if d.ed.HL != nil {
 			right += "  " + d.ed.HL.Lang
 		}
-		right = theme.SGR(theme.Dim, bg, false) + right + " "
+		right = theme.SGR(theme.Dim, bg, false) + right + m.lspStatus(d) + " "
 	}
 	return normal + theme.Bar(left, right, m.w), 0
 }
@@ -363,7 +401,7 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		}
 		return nil
 	}
-	m.message = ""
+	m.message, m.comp, m.hover = "", nil, ""
 	if ms.Y == 0 {
 		if ms.X >= m.headerBtn[0] && ms.X < m.headerBtn[1] {
 			return m.terminal()
@@ -411,6 +449,9 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 	ed := m.doc().ed
 	p := ed.PosAt(ms.X-m.mainX(), ms.Y-bodyY)
 	switch {
+	case ms.Mod.Contains(tea.ModCtrl):
+		ed.Buf.SetCursor(p)
+		return m.definition()
 	case ms.Mod.Contains(tea.ModAlt):
 		ed.Buf.AddCursor(p)
 		return nil
@@ -443,6 +484,7 @@ func (m *Model) onDrag(ms tea.Mouse) {
 
 func (m *Model) onWheel(ms tea.Mouse) {
 	dy, dx := 0, 0
+	m.comp, m.hover = nil, ""
 	switch ms.Button {
 	case tea.MouseWheelUp:
 		dy = -3

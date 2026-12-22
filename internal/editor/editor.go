@@ -23,6 +23,9 @@ type Editor struct {
 	w, h      int
 	indent    string
 
+	diags     map[int][]Diag
+	diagCount int // righe del file quando sono arrivati i problemi
+
 	find        string
 	matches     []buffer.Match
 	matchesFor  string
@@ -236,7 +239,10 @@ func (e *Editor) FindCount() (cur, total int) {
 
 // ---- disegno ----
 
-type style struct{ fg, bg theme.RGB }
+type style struct {
+	fg, bg theme.RGB
+	line   theme.RGB // sottolineatura, 0 se assente
+}
 
 // View restituisce esattamente h righe larghe w.
 func (e *Editor) View() []string {
@@ -259,6 +265,9 @@ func (e *Editor) View() []string {
 		if l == head {
 			numColor = theme.Accent
 		}
+		if ds := e.DiagsAt(l); len(ds) > 0 && ds[0].Severity <= 2 {
+			numColor = ds[0].Color()
+		}
 		sb.WriteString(theme.SGR(numColor, theme.Bg, false))
 		fmt.Fprintf(&sb, "%*d  ", gw-2, l+1)
 		e.drawLine(&sb, l, tw, sels, matches, &si, &mi)
@@ -270,11 +279,15 @@ func (e *Editor) View() []string {
 func (e *Editor) drawLine(sb *strings.Builder, l, tw int, sels []buffer.Sel, matches []buffer.Match, si, mi *int) {
 	s := e.Buf.Line(l)
 	spans := e.HL.at(l, e.Buf.LineCount(), s)
+	diags := e.DiagsAt(l)
 	primary := e.Buf.PrimaryIndex()
 	last := style{}
 	put := func(st style, text string) {
 		if st != last {
 			sb.WriteString(theme.SGR(st.fg, st.bg, false))
+			if st.line != 0 {
+				sb.WriteString(theme.Underline(st.line))
+			}
 			last = st
 		}
 		sb.WriteString(text)
@@ -304,13 +317,13 @@ func (e *Editor) drawLine(sb *strings.Builder, l, tw int, sels []buffer.Sel, mat
 		selected, cursor, match := look(p)
 		switch {
 		case cursor:
-			return style{theme.Bg, theme.Accent}
+			return style{theme.Bg, theme.Accent, 0}
 		case selected:
-			return style{fg, theme.Select}
+			return style{fg, theme.Select, 0}
 		case match:
-			return style{fg, theme.MatchBg}
+			return style{fg, theme.MatchBg, 0}
 		}
-		return style{fg, theme.Bg}
+		return style{fg, theme.Bg, 0}
 	}
 	v, sp := 0, 0
 	for i := 0; i < len(s); {
@@ -340,7 +353,14 @@ func (e *Editor) drawLine(sb *strings.Builder, l, tw int, sels []buffer.Sel, mat
 		case r == 0x7f || r >= 0x80 && !unicode.IsPrint(r) && r != 0xa0:
 			text, fg = "·"+strings.Repeat(" ", w-1), theme.Red
 		}
-		put(paint(fg, buffer.Pos{Line: l, Col: i}), text)
+		st := paint(fg, buffer.Pos{Line: l, Col: i})
+		for _, d := range diags {
+			if i >= d.Start && i < d.End {
+				st.line = d.Color()
+				break
+			}
+		}
+		put(st, text)
 		i += n
 		v += w
 	}
@@ -351,6 +371,6 @@ func (e *Editor) drawLine(sb *strings.Builder, l, tw int, sels []buffer.Sel, mat
 		x++
 	}
 	if x < tw {
-		put(style{theme.Fg, theme.Bg}, strings.Repeat(" ", tw-x))
+		put(style{theme.Fg, theme.Bg, 0}, strings.Repeat(" ", tw-x))
 	}
 }

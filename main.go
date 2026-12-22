@@ -63,7 +63,10 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	_, err = tea.NewProgram(app.New(root, file, state)).Run()
+	m := app.New(root, file, state)
+	m.EnableLSP()
+	defer m.Close()
+	_, err = tea.NewProgram(m).Run()
 	return err
 }
 

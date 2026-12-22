@@ -36,6 +36,11 @@ const (
 	RemoveBg RGB = 0x43293a
 )
 
+// Underline aggiunge una sottolineatura colorata allo stile appena impostato.
+func Underline(c RGB) string {
+	return fmt.Sprintf("\x1b[4;58;2;%d;%d;%dm", c>>16, c>>8&255, c&255)
+}
+
 const Reset = "\x1b[0m"
 
 // SGR restituisce la sequenza che imposta testo e sfondo, azzerando il resto.

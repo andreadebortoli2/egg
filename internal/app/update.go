@@ -16,6 +16,7 @@ import (
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := m.handle(msg)
 	m.layout()
+	m.syncLSP()
 	return m, tea.Batch(cmd, m.watch())
 }
 
@@ -67,6 +68,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		}
 	case hlTickMsg:
 		if msg.d.ed.Buf.Version() == msg.version {
+			m.pushText(msg.d)
 			return m.colorize(msg.d)
 		}
 	case hlMsg:
@@ -122,6 +124,16 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		if msg.err != nil {
 			m.fail("Terminale: " + msg.err.Error())
 		}
+	case lspEventMsg:
+		return m.onLSP(msg)
+	case completionMsg:
+		m.onCompletion(msg)
+	case resolvedMsg:
+		m.onResolved(msg)
+	case hoverMsg:
+		m.onHover(msg)
+	case definitionMsg:
+		return m.onDefinition(msg)
 	case formattedMsg:
 		m.onFormatted(msg)
 	case shellDoneMsg:
@@ -257,7 +269,20 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		return m.dialogKey(name)
 	}
 	m.message = ""
+	if m.hover != "" {
+		m.hover = ""
+		if name == "esc" {
+			return nil
+		}
+	}
 	action := keymap.Lookup(name)
+	if m.comp != nil && action == keymap.None {
+		if cmd, ok := m.completionKey(name); ok {
+			return cmd
+		}
+	} else if m.comp != nil {
+		m.comp = nil
+	}
 	if m.overlay != nil {
 		return m.overlayKey(k, action)
 	}
@@ -276,9 +301,11 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		return m.treeKey(name)
 	}
 	if d := m.doc(); d != nil {
+		v := d.ed.Buf.Version()
 		if _, blocked := d.ed.Key(k); blocked {
 			m.fail("Sola lettura: " + d.ed.ReadOnly)
 		}
+		return m.afterTyping(k, v)
 	}
 	return nil
 }
@@ -334,6 +361,7 @@ func (m *Model) overlayKey(k tea.KeyPressMsg, action keymap.Action) tea.Cmd {
 
 func (m *Model) paste(s string) tea.Cmd {
 	s = strings.ReplaceAll(s, "\x00", "")
+	m.comp, m.hover = nil, ""
 	switch {
 	case s == "" || m.dialog != nil:
 	case m.overlay != nil:
@@ -402,6 +430,8 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 	case keymap.PrevTab:
 		m.changes = false
 		return m.activate(m.active - 1)
+	case keymap.Back:
+		return m.jumpBack()
 	}
 	if d == nil {
 		return nil
@@ -437,6 +467,18 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 	switch a {
 	case keymap.Format:
 		return m.format()
+	case keymap.Complete:
+		if d.ed.ReadOnly == "" {
+			return m.complete("", true)
+		}
+		return nil
+	case keymap.Hover:
+		return m.askHover()
+	case keymap.Definition:
+		return m.definition()
+	case keymap.NextProblem:
+		m.nextProblem()
+		return nil
 	case keymap.Copy:
 		return copyText(b.Copy())
 	case keymap.AddNext:

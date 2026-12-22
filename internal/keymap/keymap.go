@@ -23,6 +23,11 @@ const (
 	PrevTab
 	CloseTab
 	Format
+	Complete
+	Hover
+	Definition
+	Back
+	NextProblem
 	Save
 	Quit
 )
@@ -50,7 +55,11 @@ var keys = map[string]Action{
 	"ctrl+s":       Save,
 	// i terminali senza protocollo Kitty mandano la maiuscola
 	"alt+shift+f": Format, "alt+F": Format,
-	"ctrl+q": Quit,
+	"ctrl+q":     Quit,
+	"ctrl+space": Complete, "ctrl+@": Complete,
+	"f1": Hover,
+	"f3": Definition, "shift+f3": Back,
+	"f8": NextProblem,
 }
 
 func Lookup(key string) Action { return keys[key] }
