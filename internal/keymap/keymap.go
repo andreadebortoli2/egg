@@ -1,0 +1,53 @@
+// Package keymap raccoglie le scorciatoie globali.
+package keymap
+
+type Action int
+
+const (
+	None Action = iota
+	OpenRepo
+	Palette
+	Terminal
+	AddNext
+	SelectMatches
+	Copy
+	Cut
+	Paste
+	Undo
+	Redo
+	GotoLine
+	Find
+	Sidebar
+	Changes
+	NextTab
+	PrevTab
+	CloseTab
+	Save
+	Quit
+)
+
+var keys = map[string]Action{
+	"ctrl+o": OpenRepo,
+	"ctrl+p": Palette,
+	// la tastiera italiana manda "ò"; gli altri nomi sono lo stesso tasto
+	// fisico visto da terminali che ragionano sul layout americano
+	"ctrl+ò": Terminal, "ctrl+;": Terminal, "ctrl+`": Terminal, "f12": Terminal,
+	"ctrl+d":       AddNext,
+	"ctrl+shift+l": SelectMatches,
+	"ctrl+c":       Copy,
+	"ctrl+x":       Cut,
+	"ctrl+v":       Paste,
+	"ctrl+z":       Undo,
+	"ctrl+y":       Redo, "ctrl+shift+z": Redo,
+	"ctrl+g":       GotoLine,
+	"ctrl+f":       Find,
+	"ctrl+b":       Sidebar,
+	"ctrl+shift+g": Changes,
+	"ctrl+pgdown":  NextTab,
+	"ctrl+pgup":    PrevTab,
+	"ctrl+w":       CloseTab,
+	"ctrl+s":       Save,
+	"ctrl+q":       Quit,
+}
+
+func Lookup(key string) Action { return keys[key] }

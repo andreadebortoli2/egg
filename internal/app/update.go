@@ -1,0 +1,607 @@
+package app
+
+import (
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/andreadebortoli2/egg/internal/buffer"
+	"github.com/andreadebortoli2/egg/internal/git"
+	"github.com/andreadebortoli2/egg/internal/keymap"
+	"github.com/andreadebortoli2/egg/internal/palette"
+	"github.com/andreadebortoli2/egg/internal/workspace"
+)
+
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	cmd := m.handle(msg)
+	m.layout()
+	return m, tea.Batch(cmd, m.watch())
+}
+
+func (m *Model) handle(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.w, m.h = msg.Width, msg.Height
+	case tea.KeyPressMsg:
+		return m.onKey(msg)
+	case tea.PasteMsg:
+		return m.paste(msg.Content)
+	case pasteMsg:
+		return m.paste(string(msg))
+	case tea.MouseClickMsg:
+		return m.onClick(tea.Mouse(msg))
+	case tea.MouseMotionMsg:
+		m.onDrag(tea.Mouse(msg))
+	case tea.MouseReleaseMsg:
+		m.drag = noDrag
+	case tea.MouseWheelMsg:
+		m.onWheel(tea.Mouse(msg))
+	case tea.FocusMsg:
+		m.focused = true
+		return m.refresh()
+	case tea.BlurMsg:
+		m.focused = false
+		return m.saveAll()
+
+	case failMsg:
+		m.fail(string(msg))
+	case enterMsg:
+		return m.enterRepo(string(msg))
+	case stateMsg:
+		return m.onState(msg)
+	case loadedMsg:
+		return m.onLoaded(msg)
+	case savedMsg:
+		return m.onSaved(msg)
+	case reloadedMsg:
+		if msg.err != nil {
+			m.removeDoc(msg.d)
+			m.fail("Chiuso " + m.rel(msg.d.path) + ": " + msg.err.Error())
+			return nil
+		}
+		m.setFile(msg.d, msg.file)
+	case autosaveMsg:
+		if msg.d.ed.Buf.Version() == msg.version && msg.d.saveErr == "" && m.docIndex(msg.d) >= 0 {
+			return m.save(msg.d, false)
+		}
+	case hlTickMsg:
+		if msg.d.ed.Buf.Version() == msg.version {
+			return m.colorize(msg.d)
+		}
+	case hlMsg:
+		d := msg.d
+		d.hlBusy = false
+		d.ed.HL = msg.hl
+		if d.ed.Buf.Version() != msg.version {
+			v := d.ed.Buf.Version()
+			return tea.Tick(highlightDelay, func(time.Time) tea.Msg { return hlTickMsg{d, v} })
+		}
+	case treeMsg:
+		if msg.gen == m.gen {
+			m.tree.SetDirs(msg.dirs)
+		}
+	case repoMsg:
+		if msg.gen == m.gen {
+			m.repo = msg.repo
+			return m.loadStatus()
+		}
+	case statusMsg:
+		return m.onStatus(msg)
+	case diffMsg:
+		if msg.gen == m.gen && msg.seq == m.diffSeq {
+			m.diff.SetDiff(msg.path, msg.diff, msg.err)
+		}
+	case gitDoneMsg:
+		return m.onGitDone(msg)
+	case tickMsg:
+		if m.focused && m.busy == "" {
+			return tea.Batch(m.tick(), m.poll(), m.loadTree())
+		}
+		return m.tick()
+	case pollMsg:
+		return m.onPoll(msg)
+	case itemsMsg:
+		if msg.seq == m.seq && m.overlay != nil {
+			m.overlay.Note = msg.note
+			m.overlay.SetItems(msg.items)
+		}
+	case filesMsg:
+		m.onFiles(msg)
+	case searchTickMsg:
+		return m.searchText(msg)
+	case fileOpMsg:
+		return m.onFileOp(msg)
+	case forgotMsg:
+		m.state = msg.state
+		if m.overlay != nil && msg.seq == m.seq && m.overlay.change != nil {
+			return m.overlay.change(m.overlay.Input.Value())
+		}
+	case shellDoneMsg:
+		return m.refresh()
+	}
+	return nil
+}
+
+func (m *Model) saveAll() tea.Cmd {
+	var cmds []tea.Cmd
+	for _, d := range m.docs {
+		if d.saveErr == "" {
+			cmds = append(cmds, m.save(d, false))
+		}
+	}
+	return tea.Batch(cmds...)
+}
+
+type forgotMsg struct {
+	seq   int
+	state workspace.State
+}
+
+func (m *Model) forget(path string) tea.Cmd {
+	file, seq := m.stateFile, m.seq
+	return func() tea.Msg {
+		s, err := workspace.Forget(file, path)
+		if err != nil {
+			return failMsg(err.Error())
+		}
+		return forgotMsg{seq, s}
+	}
+}
+
+func (m *Model) onState(msg stateMsg) tea.Cmd {
+	if msg.gen != m.gen {
+		return nil
+	}
+	m.state = msg.state
+	if msg.err != nil {
+		m.fail("Elenco delle repo non leggibile: " + msg.err.Error())
+	}
+	want := -1
+	for i, t := range msg.tabs {
+		if t.err != nil {
+			m.fail(t.path + ": " + t.err.Error())
+			continue
+		}
+		j := m.indexOf(t.path)
+		if j < 0 {
+			d := m.addDoc(t.path, t.file)
+			if t.at != nil {
+				d.ed.Buf.Select(t.at.Anchor, t.at.Head)
+			}
+			j = len(m.docs) - 1
+		}
+		if i == msg.act {
+			want = j
+		}
+	}
+	// la repo entra subito nell'elenco delle recenti
+	file, r := m.stateFile, m.tabs()
+	r.Active = max(0, want)
+	cmds := []tea.Cmd{func() tea.Msg {
+		if _, err := workspace.Update(file, r); err != nil {
+			return failMsg("Stato non salvato: " + err.Error())
+		}
+		return nil
+	}}
+	if len(m.docs) > 0 {
+		m.active = max(0, want)
+		m.focus = onEditor
+		cmds = append(cmds, m.activate(m.active))
+	}
+	return tea.Batch(cmds...)
+}
+
+func (m *Model) onLoaded(msg loadedMsg) tea.Cmd {
+	if msg.gen != m.gen {
+		return nil
+	}
+	if msg.err != nil {
+		m.fail(m.rel(msg.path) + ": " + msg.err.Error())
+		return nil
+	}
+	i := m.indexOf(msg.path)
+	if i < 0 {
+		m.addDoc(msg.path, msg.file)
+		i = len(m.docs) - 1
+	}
+	cmd := m.activate(i)
+	m.layout() // serve la dimensione per centrare la riga
+	if msg.at != nil {
+		m.docs[i].ed.Buf.Select(msg.at.Anchor, msg.at.Head)
+		m.docs[i].ed.Center()
+	}
+	m.focus = onEditor
+	return cmd
+}
+
+func (m *Model) onStatus(msg statusMsg) tea.Cmd {
+	if msg.gen != m.gen {
+		return nil
+	}
+	m.statusRun = false
+	var again tea.Cmd
+	if m.statusReq {
+		m.statusReq = false
+		again = m.loadStatus()
+	}
+	if msg.err != nil {
+		m.fail(msg.err.Error())
+		return again
+	}
+	m.st = msg.status
+	m.diff.SetFiles(msg.status.Files)
+	files := make(map[string]byte, len(msg.status.Files))
+	for _, f := range msg.status.Files {
+		files[m.rel(m.gitPath(f))] = f.Letter()
+	}
+	m.tree.SetStatus(files)
+	if m.changes {
+		return tea.Batch(again, m.loadDiff())
+	}
+	return again
+}
+
+// ---- tasti ----
+
+func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
+	name := k.String()
+	if m.dialog != nil {
+		return m.dialogKey(name)
+	}
+	m.message = ""
+	action := keymap.Lookup(name)
+	if m.overlay != nil {
+		return m.overlayKey(k, action)
+	}
+	if m.finding {
+		if cmd, ok := m.findKey(k, action); ok {
+			return cmd
+		}
+	}
+	if action != keymap.None {
+		return m.do(action)
+	}
+	if m.changes {
+		return m.changesKey(name)
+	}
+	if m.focus == onSidebar && m.showSidebar {
+		return m.treeKey(name)
+	}
+	if d := m.doc(); d != nil {
+		if _, blocked := d.ed.Key(k); blocked {
+			m.fail("Sola lettura: " + d.ed.ReadOnly)
+		}
+	}
+	return nil
+}
+
+func (m *Model) dialogKey(name string) tea.Cmd {
+	d := m.dialog
+	if name == "esc" || len(d.options) == 0 && (name == "enter" || name == "space") {
+		m.dialog = nil
+		return nil
+	}
+	for _, o := range d.options {
+		if name == o.key {
+			m.dialog = nil
+			return o.run()
+		}
+	}
+	return nil
+}
+
+func (m *Model) overlayKey(k tea.KeyPressMsg, action keymap.Action) tea.Cmd {
+	o := m.overlay
+	switch action {
+	case keymap.Copy, keymap.Cut:
+		return copyText(o.Input.Copy())
+	case keymap.Paste:
+		return readClipboard
+	case keymap.Quit:
+		m.closeOverlay()
+		return m.do(action)
+	case keymap.Palette, keymap.OpenRepo:
+		m.closeOverlay()
+		return m.do(action)
+	}
+	if o.key != nil {
+		if cmd, ok := o.key(k.String()); ok {
+			return cmd
+		}
+	}
+	switch k.String() {
+	case "esc":
+		m.closeOverlay()
+		return nil
+	case "enter":
+		it, ok := o.Selected()
+		m.closeOverlay()
+		return o.choose(it, ok)
+	}
+	if o.Key(k) && o.change != nil {
+		return o.change(o.Input.Value())
+	}
+	return nil
+}
+
+func (m *Model) paste(s string) tea.Cmd {
+	s = strings.ReplaceAll(s, "\x00", "")
+	switch {
+	case s == "" || m.dialog != nil:
+	case m.overlay != nil:
+		m.overlay.Paste(s)
+		if m.overlay.change != nil {
+			return m.overlay.change(m.overlay.Input.Value())
+		}
+	case m.finding:
+		m.findInput.Insert(s)
+		m.findChanged()
+	case m.changes || m.focus != onEditor || m.doc() == nil:
+	case m.doc().ed.ReadOnly != "":
+		m.fail("Sola lettura: " + m.doc().ed.ReadOnly)
+	default:
+		m.doc().ed.Buf.Paste(s)
+		m.doc().ed.Reveal()
+	}
+	return nil
+}
+
+// do esegue un'azione globale.
+func (m *Model) do(a keymap.Action) tea.Cmd {
+	d := m.doc()
+	switch a {
+	case keymap.OpenRepo:
+		return m.pickRepo()
+	case keymap.Palette:
+		return m.openPalette("")
+	case keymap.Terminal:
+		return m.terminal()
+	case keymap.Quit:
+		return m.quit()
+	case keymap.Sidebar:
+		switch {
+		case !m.showSidebar:
+			m.showSidebar, m.focus = true, onSidebar
+		case m.focus == onEditor && !m.changes:
+			m.focus = onSidebar
+		default:
+			m.showSidebar, m.changes = false, false
+			m.focus = onEditor
+		}
+		return nil
+	case keymap.Changes:
+		if m.changes {
+			m.changes = false
+			return nil
+		}
+		if m.repo == nil {
+			m.fail("Questa cartella non è una repository git")
+			return nil
+		}
+		m.changes, m.finding, m.showSidebar = true, false, true
+		if d != nil {
+			d.ed.SetFind("")
+			for _, f := range m.st.Files {
+				if workspace.SamePath(m.gitPath(f), d.path) {
+					m.diff.Select(f.Path)
+				}
+			}
+		}
+		return tea.Batch(m.saveAll(), m.loadStatus(), m.loadDiff())
+	case keymap.NextTab:
+		m.changes = false
+		return m.activate(m.active + 1)
+	case keymap.PrevTab:
+		m.changes = false
+		return m.activate(m.active - 1)
+	}
+	if d == nil {
+		return nil
+	}
+	b := d.ed.Buf
+	switch a {
+	case keymap.CloseTab:
+		return m.closeDoc(d)
+	case keymap.Save:
+		if d.conflict || d.saveErr != "" && d.dirty() {
+			m.askSave(d)
+			return nil
+		}
+		return m.save(d, false)
+	case keymap.GotoLine:
+		m.changes = false
+		return m.askLine()
+	case keymap.Find:
+		m.changes, m.focus, m.finding = false, onEditor, true
+		text := ""
+		if s, e := b.Primary().Range(); s != e && s.Line == e.Line {
+			text = b.TextRange(s, e)
+		}
+		m.findOrigin, _ = b.Primary().Range()
+		m.findInput = palette.NewInput(text)
+		m.findInput.SelectAll()
+		d.ed.SetFind(text)
+		return nil
+	}
+	if m.changes || m.focus != onEditor {
+		return nil
+	}
+	switch a {
+	case keymap.Copy:
+		return copyText(b.Copy())
+	case keymap.AddNext:
+		if !b.AddNext() {
+			m.info("Nessun'altra ripetizione")
+		}
+	case keymap.SelectMatches:
+		if n := b.SelectAllMatches(); n > 0 {
+			m.info(plural(n, "ripetizione selezionata", "ripetizioni selezionate"))
+		}
+	case keymap.Cut, keymap.Paste, keymap.Undo, keymap.Redo:
+		if d.ed.ReadOnly != "" {
+			m.fail("Sola lettura: " + d.ed.ReadOnly)
+			return nil
+		}
+		switch a {
+		case keymap.Cut:
+			text := b.Cut()
+			d.ed.Reveal()
+			return copyText(text)
+		case keymap.Paste:
+			return readClipboard
+		case keymap.Undo:
+			b.Undo()
+		case keymap.Redo:
+			b.Redo()
+		}
+	}
+	d.ed.Reveal()
+	return nil
+}
+
+// findKey gestisce la barra di ricerca; ok=false lascia proseguire il tasto.
+func (m *Model) findKey(k tea.KeyPressMsg, action keymap.Action) (tea.Cmd, bool) {
+	d := m.doc()
+	stop := func() { m.finding = false; d.ed.SetFind("") }
+	switch action {
+	case keymap.Paste:
+		return readClipboard, true
+	case keymap.Copy, keymap.Cut:
+		return copyText(m.findInput.Copy()), true
+	case keymap.Undo, keymap.None:
+	case keymap.Find:
+		m.findInput.SelectAll()
+		return nil, true
+	default: // ctrl+d e ctrl+shift+l partono dall'occorrenza trovata
+		stop()
+		return nil, false
+	}
+	switch k.String() {
+	case "esc":
+		stop()
+	case "enter", "down":
+		d.ed.FindNext(false)
+	case "shift+enter", "up":
+		d.ed.FindNext(true)
+	default:
+		if _, changed := m.findInput.Key(k); changed {
+			m.findChanged()
+		}
+	}
+	return nil, true
+}
+
+func (m *Model) findChanged() {
+	d := m.doc()
+	d.ed.SetFind(m.findInput.Value())
+	if !d.ed.FindFrom(m.findOrigin, false) {
+		d.ed.Buf.SetCursor(m.findOrigin)
+		d.ed.Center()
+	}
+}
+
+func (m *Model) treeKey(name string) tea.Cmd {
+	r, ok := m.tree.Selected()
+	switch name {
+	case "up":
+		m.tree.Move(-1)
+	case "down":
+		m.tree.Move(1)
+	case "pgup":
+		m.tree.Move(-m.bodyH())
+	case "pgdown":
+		m.tree.Move(m.bodyH())
+	case "home":
+		m.tree.Move(-1 << 30)
+	case "end":
+		m.tree.Move(1 << 30)
+	case "esc":
+		if m.doc() != nil {
+			m.focus = onEditor
+		}
+	case "n":
+		return m.askCreate(m.currentDir())
+	}
+	if !ok {
+		return nil
+	}
+	switch name {
+	case "enter", "space":
+		return m.openRow()
+	case "right":
+		if r.Dir && !m.tree.IsExpanded(r.Path) {
+			return m.openRow()
+		}
+	case "left":
+		if r.Dir && m.tree.IsExpanded(r.Path) {
+			return m.openRow()
+		}
+		m.tree.Parent()
+	case "r", "f2":
+		return m.askRename(r.Path)
+	case "delete":
+		return m.askDelete(r.Path)
+	}
+	return nil
+}
+
+// openRow apre il file o apre/chiude la cartella selezionata nell'albero.
+func (m *Model) openRow() tea.Cmd {
+	r, ok := m.tree.Selected()
+	if !ok {
+		return nil
+	}
+	if !r.Dir {
+		return m.open(m.abs(r.Path), nil)
+	}
+	if m.tree.SetExpanded(r.Path, !m.tree.IsExpanded(r.Path)) {
+		return m.loadTree()
+	}
+	return nil
+}
+
+func (m *Model) gitPath(f git.File) string {
+	return (&Model{root: m.repo.Root}).abs(f.Path)
+}
+
+func (m *Model) changesKey(name string) tea.Cmd {
+	f, ok := m.diff.Selected()
+	switch name {
+	case "esc":
+		m.changes = false
+	case "up":
+		m.diff.Move(-1)
+		return m.loadDiff()
+	case "down":
+		m.diff.Move(1)
+		return m.loadDiff()
+	case "pgup":
+		m.diff.Scroll(-m.diff.Page(), 0)
+	case "pgdown":
+		m.diff.Scroll(m.diff.Page(), 0)
+	case "left":
+		m.diff.Scroll(0, -8)
+	case "right":
+		m.diff.Scroll(0, 8)
+	case "a":
+		return m.runGit("Stage", func(r *git.Repo) (string, error) { return "", r.StageAll() }, nil)
+	case "c":
+		return m.askCommit()
+	case "space":
+		if !ok {
+			return nil
+		}
+		// se resta qualcosa da mettere in stage lo si mette, altrimenti si toglie
+		if f.Staged() && f.Work == '.' {
+			return m.runGit("Unstage", func(r *git.Repo) (string, error) { return "", r.Unstage(f) }, nil)
+		}
+		return m.runGit("Stage", func(r *git.Repo) (string, error) { return "", r.Stage(f) }, nil)
+	case "enter":
+		if ok {
+			p := buffer.Pos{Line: m.diff.Line()}
+			return m.open(m.gitPath(f), &buffer.Sel{Anchor: p, Head: p})
+		}
+	}
+	return nil
+}

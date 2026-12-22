@@ -1,0 +1,583 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/andreadebortoli2/egg/internal/buffer"
+	"github.com/andreadebortoli2/egg/internal/git"
+	"github.com/andreadebortoli2/egg/internal/keymap"
+	"github.com/andreadebortoli2/egg/internal/palette"
+	"github.com/andreadebortoli2/egg/internal/search"
+	"github.com/andreadebortoli2/egg/internal/shell"
+	"github.com/andreadebortoli2/egg/internal/trash"
+	"github.com/andreadebortoli2/egg/internal/tree"
+)
+
+type (
+	// itemsMsg riempie la palette aperta, se la richiesta è ancora attuale.
+	itemsMsg struct {
+		seq   int
+		items []palette.Item
+		note  string
+	}
+	filesMsg struct {
+		gen, seq int
+		files    []string
+		err      error
+	}
+	searchTickMsg struct {
+		seq   int
+		query string
+	}
+	fileOpMsg struct {
+		gen      int
+		err      error
+		from, to string // percorsi assoluti; to vuoto se eliminato
+		open     bool
+		show     string
+	}
+)
+
+type command struct {
+	name, key string
+	run       func() tea.Cmd
+	git       bool
+}
+
+func (m *Model) commands() []command {
+	act := func(a keymap.Action) func() tea.Cmd { return func() tea.Cmd { return m.do(a) } }
+	return []command{
+		{"Apri cartella o repository", "ctrl+o", act(keymap.OpenRepo), false},
+		{"Apri terminale nella repo", "ctrl+ò", act(keymap.Terminal), false},
+		{"Cerca testo nella repo", "ctrl+p %", func() tea.Cmd { return m.openPalette("%") }, false},
+		{"Git: modifiche (diff)", "ctrl+shift+g", act(keymap.Changes), true},
+		{"Git: pull", "", func() tea.Cmd { return m.runGit("Pull", (*git.Repo).Pull, nil) }, true},
+		{"Git: fetch --prune", "", func() tea.Cmd { return m.runGit("Fetch", (*git.Repo).FetchPrune, nil) }, true},
+		{"Git: checkout", "", func() tea.Cmd { return m.pickBranch(false) }, true},
+		{"Git: elenco branch", "", func() tea.Cmd { return m.pickBranch(false) }, true},
+		{"Git: elimina branch (branch -d)", "", func() tea.Cmd { return m.pickBranch(true) }, true},
+		{"Git: stage di tutto", "", func() tea.Cmd {
+			return m.runGit("Stage", func(r *git.Repo) (string, error) { return "", r.StageAll() }, nil)
+		}, true},
+		{"Git: commit", "", m.askCommit, true},
+		{"Git: push", "", func() tea.Cmd { return m.runGit("Push", (*git.Repo).Push, nil) }, true},
+		{"File: nuovo", "", func() tea.Cmd { return m.askCreate(m.currentDir()) }, false},
+		{"File: rinomina", "", func() tea.Cmd { return m.askRename(m.currentPath()) }, false},
+		{"File: elimina", "", func() tea.Cmd { return m.askDelete(m.currentPath()) }, false},
+		{"File: salva", "ctrl+s", act(keymap.Save), false},
+		{"File: chiudi tab", "ctrl+w", act(keymap.CloseTab), false},
+		{"Trova nel file", "ctrl+f", act(keymap.Find), false},
+		{"Vai alla riga", "ctrl+g", act(keymap.GotoLine), false},
+		{"Seleziona prossima ripetizione", "ctrl+d", act(keymap.AddNext), false},
+		{"Seleziona tutte le ripetizioni", "ctrl+shift+l", act(keymap.SelectMatches), false},
+		{"Annulla", "ctrl+z", act(keymap.Undo), false},
+		{"Ripeti", "ctrl+y", act(keymap.Redo), false},
+		{"Mostra o nascondi albero", "ctrl+b", act(keymap.Sidebar), false},
+		{"Esci", "ctrl+q", act(keymap.Quit), false},
+	}
+}
+
+func (m *Model) closeOverlay() {
+	if m.overlay != nil && m.overlay.cancel != nil {
+		m.overlay.cancel()
+	}
+	m.overlay = nil
+	m.seq++
+}
+
+func (m *Model) show(p *palette.Palette, choose func(palette.Item, bool) tea.Cmd) *overlay {
+	m.closeOverlay()
+	m.overlay = &overlay{Palette: p, choose: choose}
+	return m.overlay
+}
+
+// prompt chiede un testo.
+func (m *Model) prompt(title, text, hint string, done func(string) tea.Cmd) *overlay {
+	p := palette.New(title, text)
+	p.Prompt, p.Hint = true, hint
+	return m.show(p, func(palette.Item, bool) tea.Cmd { return done(strings.TrimSpace(p.Input.Value())) })
+}
+
+// ---- ctrl+p ----
+
+const (
+	modeFiles = iota
+	modeCommands
+	modeText
+)
+
+func paletteMode(s string) (int, string) {
+	if q, ok := strings.CutPrefix(s, ">"); ok {
+		return modeCommands, q
+	}
+	if q, ok := strings.CutPrefix(s, "%"); ok {
+		return modeText, q
+	}
+	return modeFiles, s
+}
+
+func (m *Model) openPalette(text string) tea.Cmd {
+	p := palette.New("Palette", text)
+	p.Hint = "nome del file,  > comandi,  % testo nella repo"
+	p.Query = func(s string) string { _, q := paletteMode(s); return q }
+	o := m.show(p, func(it palette.Item, ok bool) tea.Cmd {
+		if !ok {
+			return nil
+		}
+		switch v := it.Value.(type) {
+		case command:
+			return v.run()
+		case search.Hit:
+			return m.open(m.abs(v.Path), &buffer.Sel{Anchor: buffer.Pos{Line: v.Line, Col: v.Col}, Head: buffer.Pos{Line: v.Line, Col: v.End}})
+		case string:
+			return m.open(m.abs(v), nil)
+		}
+		return nil
+	})
+	mode := -1
+	o.change = func(s string) tea.Cmd {
+		next, q := paletteMode(s)
+		changed := next != mode
+		mode = next
+		p.Unfiltered = mode == modeText
+		switch mode {
+		case modeCommands:
+			if changed {
+				p.Note = ""
+				p.SetItems(m.commandItems())
+			}
+		case modeFiles:
+			if changed {
+				p.Note = ""
+				p.SetItems(m.fileItems())
+				return m.loadFiles()
+			}
+		case modeText:
+			m.seq++
+			if o.cancel != nil {
+				o.cancel()
+			}
+			if changed {
+				p.SetItems(nil)
+			}
+			if len([]rune(strings.TrimSpace(q))) < 2 {
+				p.SetItems(nil)
+				p.Note = "Scrivi almeno 2 caratteri"
+				return nil
+			}
+			p.Note = "Cerco…"
+			seq := m.seq
+			return tea.Tick(searchDelay, func(time.Time) tea.Msg { return searchTickMsg{seq, q} })
+		}
+		return nil
+	}
+	return o.change(text)
+}
+
+func (m *Model) commandItems() []palette.Item {
+	var items []palette.Item
+	for _, c := range m.commands() {
+		if c.git && m.repo == nil {
+			continue
+		}
+		items = append(items, palette.Item{Label: c.name, Detail: c.key, Value: c})
+	}
+	return items
+}
+
+func (m *Model) fileItems() []palette.Item {
+	items := make([]palette.Item, len(m.files))
+	for i, f := range m.files {
+		items[i] = palette.Item{Label: f, Value: f}
+	}
+	return items
+}
+
+func (m *Model) loadFiles() tea.Cmd {
+	ctx, cancel := context.WithCancel(context.Background())
+	m.overlay.cancel = cancel
+	gen, seq, root := m.gen, m.seq, m.root
+	return func() tea.Msg {
+		files, err := search.Files(ctx, root)
+		return filesMsg{gen, seq, files, err}
+	}
+}
+
+func (m *Model) onFiles(msg filesMsg) {
+	if msg.gen != m.gen || msg.seq != m.seq || m.overlay == nil {
+		return
+	}
+	if mode, _ := paletteMode(m.overlay.Input.Value()); mode != modeFiles {
+		return
+	}
+	if msg.err != nil {
+		m.overlay.Note = msg.err.Error()
+		return
+	}
+	if !slices.Equal(m.files, msg.files) {
+		m.files = msg.files
+		m.overlay.SetItems(m.fileItems())
+	}
+}
+
+func (m *Model) searchText(msg searchTickMsg) tea.Cmd {
+	if msg.seq != m.seq || m.overlay == nil {
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.overlay.cancel = cancel
+	root := m.root
+	return func() tea.Msg {
+		hits, err := search.Text(ctx, root, msg.query)
+		if err != nil {
+			return itemsMsg{msg.seq, nil, err.Error()}
+		}
+		items := make([]palette.Item, len(hits))
+		for i, h := range hits {
+			text := h.Text
+			if len(text) > 300 { // righe minificate
+				from := max(0, h.Col-40)
+				text = strings.ToValidUTF8(text[from:min(len(text), from+300)], "")
+			}
+			items[i] = palette.Item{Label: strings.TrimSpace(text), Detail: fmt.Sprintf("%s:%d", h.Path, h.Line+1), Value: h}
+		}
+		note := fmt.Sprintf("%d righe trovate", len(hits))
+		if len(hits) >= search.MaxResults {
+			note = fmt.Sprintf("Prime %d righe: restringi la ricerca", len(hits))
+		}
+		return itemsMsg{msg.seq, items, note}
+	}
+}
+
+// ---- ctrl+o ----
+
+func expandHome(s string) string {
+	if s == "~" || strings.HasPrefix(s, "~/") || strings.HasPrefix(s, `~\`) {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, s[1:])
+		}
+	}
+	return s
+}
+
+func looksLikePath(s string) bool {
+	return strings.ContainsAny(s, `/\`) || strings.HasPrefix(s, "~") || strings.HasPrefix(s, ".") || filepath.VolumeName(s) != ""
+}
+
+func (m *Model) pickRepo() tea.Cmd {
+	p := palette.New("Apri repository", "")
+	p.Hint = "filtra le recenti o scrivi un percorso (tab completa, canc toglie dall'elenco)"
+	recent := func() []palette.Item {
+		var items []palette.Item
+		for _, r := range m.state.Repos {
+			if r.Path != m.root {
+				items = append(items, palette.Item{Label: filepath.Base(r.Path), Detail: r.Path, Value: r.Path})
+			}
+		}
+		return items
+	}
+	o := m.show(p, func(it palette.Item, ok bool) tea.Cmd {
+		if ok {
+			return m.openRepo(it.Value.(string))
+		}
+		m.fail("Cartella non trovata")
+		return nil
+	})
+	p.SetItems(recent())
+	if len(m.state.Repos) < 2 {
+		p.Note = "Nessun'altra repo recente: scrivi un percorso"
+	}
+	o.change = func(s string) tea.Cmd {
+		m.seq++
+		p.Note = ""
+		p.Unfiltered = looksLikePath(s)
+		if !p.Unfiltered {
+			p.SetItems(recent())
+			return nil
+		}
+		seq, root := m.seq, m.root
+		return func() tea.Msg { return itemsMsg{seq, completeDir(root, s), ""} }
+	}
+	o.key = func(k string) (tea.Cmd, bool) {
+		it, ok := p.Selected()
+		switch {
+		case k == "tab" && ok:
+			sep := string(filepath.Separator)
+			p.Input = palette.NewInput(strings.TrimSuffix(it.Value.(string), sep) + sep)
+			return o.change(p.Input.Value()), true
+		case k == "delete" && ok && p.Input.Value() == "":
+			return m.forget(it.Value.(string)), true
+		}
+		return nil, k == "tab"
+	}
+	return nil
+}
+
+// completeDir propone la cartella scritta e quelle che iniziano allo stesso modo.
+func completeDir(root, s string) []palette.Item {
+	full := expandHome(s)
+	if vol := filepath.VolumeName(full); vol != "" && vol == full {
+		full += string(filepath.Separator)
+	}
+	if !filepath.IsAbs(full) {
+		full = filepath.Join(root, full) + map[bool]string{true: string(filepath.Separator)}[strings.HasSuffix(s, "/") || strings.HasSuffix(s, `\`)]
+	}
+	var items []palette.Item
+	if info, err := os.Stat(full); err == nil && info.IsDir() {
+		c := filepath.Clean(full)
+		items = append(items, palette.Item{Label: "Apri " + c, Value: c})
+	}
+	dir, prefix := filepath.Split(full)
+	list, _ := os.ReadDir(dir)
+	for _, e := range list {
+		if len(items) > 200 {
+			break
+		}
+		if !e.IsDir() || !strings.HasPrefix(strings.ToLower(e.Name()), strings.ToLower(prefix)) {
+			continue
+		}
+		p := filepath.Join(dir, e.Name())
+		if len(items) > 0 && items[0].Value == p {
+			continue
+		}
+		items = append(items, palette.Item{Label: e.Name(), Detail: p, Value: p})
+	}
+	return items
+}
+
+// ---- branch e commit ----
+
+func (m *Model) pickBranch(remove bool) tea.Cmd {
+	if m.repo == nil {
+		m.fail("Questa cartella non è una repository git")
+		return nil
+	}
+	title := "Branch: invio per il checkout"
+	if remove {
+		title = "Elimina branch (solo se già unito)"
+	}
+	p := palette.New(title, "")
+	p.Hint, p.Note = "filtra", "Leggo i branch…"
+	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
+		if !ok {
+			return nil
+		}
+		b := it.Value.(git.Branch)
+		if remove {
+			return m.runGit("Elimina "+b.Name, func(r *git.Repo) (string, error) { return r.DeleteBranch(b.Name) }, nil)
+		}
+		if b.Current {
+			return nil
+		}
+		return m.runGit("Checkout", func(r *git.Repo) (string, error) { return r.Checkout(b) }, nil)
+	})
+	seq, repo := m.seq, m.repo
+	return func() tea.Msg {
+		bs, err := repo.Branches()
+		if err != nil {
+			return itemsMsg{seq, nil, err.Error()}
+		}
+		local := map[string]bool{}
+		var items []palette.Item
+		for _, b := range bs {
+			if !b.Remote {
+				local[b.Name] = true
+			}
+			if remove && (b.Remote || b.Current) || b.Remote && local[b.Local()] {
+				continue
+			}
+			label, detail := b.Name, strings.TrimSpace(b.Upstream+" "+b.Track)
+			if b.Current {
+				detail = strings.TrimSpace(detail + " ● attuale")
+			}
+			if b.Remote {
+				detail = "remoto"
+			}
+			items = append(items, palette.Item{Label: label, Detail: detail, Value: b})
+		}
+		note := ""
+		if len(items) == 0 {
+			note = "Nessun branch"
+		}
+		return itemsMsg{seq, items, note}
+	}
+}
+
+func (m *Model) askCommit() tea.Cmd {
+	staged := 0
+	for _, f := range m.st.Files {
+		if f.Staged() {
+			staged++
+		}
+	}
+	if staged == 0 {
+		m.fail("Niente in stage: in «Git: modifiche» usa spazio su un file, o a per tutti")
+		return nil
+	}
+	o := m.prompt("Commit", "", "messaggio", func(msg string) tea.Cmd {
+		if msg == "" {
+			m.fail("Commit annullato: messaggio vuoto")
+			return nil
+		}
+		return m.runGit("Commit", func(r *git.Repo) (string, error) { return r.Commit(msg) }, nil)
+	})
+	o.Note = fmt.Sprintf("%d file in stage su %s", staged, m.st.Branch)
+	return nil
+}
+
+func (m *Model) askLine() tea.Cmd {
+	d := m.doc()
+	if d == nil {
+		return nil
+	}
+	m.prompt("Vai alla riga", "", fmt.Sprintf("1-%d, anche riga:colonna", d.ed.Buf.LineCount()), func(s string) tea.Cmd {
+		ls, cs, _ := strings.Cut(s, ":")
+		l, err := strconv.Atoi(strings.TrimSpace(ls))
+		if err != nil {
+			m.fail("Numero di riga non valido")
+			return nil
+		}
+		l = max(1, min(l, d.ed.Buf.LineCount()))
+		c, _ := strconv.Atoi(strings.TrimSpace(cs))
+		d.ed.Buf.SetCursor(buffer.Pos{Line: l - 1, Col: buffer.ByteCol(d.ed.Buf.Line(l-1), max(0, c-1))})
+		d.ed.Center()
+		m.focus = onEditor
+		return nil
+	})
+	return nil
+}
+
+// ---- file ----
+
+// currentPath è il file su cui agire: quello scelto nell'albero o quello aperto.
+func (m *Model) currentPath() string {
+	if m.focus == onEditor && m.doc() != nil {
+		return m.rel(m.doc().path)
+	}
+	r, _ := m.tree.Selected()
+	return r.Path
+}
+
+func (m *Model) currentDir() string {
+	dir := path.Dir(m.currentPath())
+	if r, ok := m.tree.Selected(); ok && m.focus == onSidebar && r.Dir {
+		dir = r.Path
+	}
+	if dir == "." || filepath.IsAbs(dir) {
+		return ""
+	}
+	return dir + "/"
+}
+
+func (m *Model) askCreate(dir string) tea.Cmd {
+	root, gen := m.root, m.gen
+	m.prompt("Nuovo file", dir, "percorso; con / finale crea una cartella", func(rel string) tea.Cmd {
+		if rel == "" || rel == dir {
+			return nil
+		}
+		return func() tea.Msg {
+			isDir := strings.HasSuffix(rel, "/") || strings.HasSuffix(rel, `\`)
+			clean := path.Clean(filepath.ToSlash(rel))
+			return fileOpMsg{gen: gen, err: tree.Create(root, rel), to: filepath.Join(root, filepath.FromSlash(clean)), open: !isDir, show: clean}
+		}
+	})
+	return nil
+}
+
+func (m *Model) askRename(from string) tea.Cmd {
+	if from == "" || filepath.IsAbs(from) {
+		return nil
+	}
+	root, gen := m.root, m.gen
+	m.prompt("Rinomina "+from, from, "nuovo percorso", func(to string) tea.Cmd {
+		if to == "" || to == from {
+			return nil
+		}
+		return m.flush(func() tea.Cmd {
+			return func() tea.Msg {
+				clean := path.Clean(filepath.ToSlash(to))
+				return fileOpMsg{gen: gen, err: tree.Rename(root, from, to), from: filepath.Join(root, filepath.FromSlash(from)),
+					to: filepath.Join(root, filepath.FromSlash(clean)), show: clean}
+			}
+		})
+	})
+	return nil
+}
+
+func (m *Model) askDelete(rel string) tea.Cmd {
+	if rel == "" || filepath.IsAbs(rel) {
+		return nil
+	}
+	gen, full := m.gen, m.abs(rel)
+	text, label := rel+" verrà spostato nel Cestino.", "sposta nel Cestino"
+	if trash.Permanent {
+		text, label = rel+" verrà eliminato in modo definitivo.", "elimina"
+	}
+	m.dialog = &dialog{"Eliminare?", text, []option{{"e", label, func() tea.Cmd {
+		return m.flush(func() tea.Cmd {
+			return func() tea.Msg { return fileOpMsg{gen: gen, err: trash.Remove(full), from: full} }
+		})
+	}}}}
+	return nil
+}
+
+func (m *Model) onFileOp(msg fileOpMsg) tea.Cmd {
+	if msg.gen != m.gen {
+		return nil
+	}
+	if msg.err != nil {
+		m.fail(msg.err.Error())
+		return m.loadTree()
+	}
+	if msg.from != "" {
+		for _, d := range slices.Clone(m.docs) {
+			if !underPath(d.path, msg.from) {
+				continue
+			}
+			if msg.to == "" {
+				m.removeDoc(d)
+				continue
+			}
+			r, _ := filepath.Rel(msg.from, d.path)
+			d.path = filepath.Join(msg.to, r)
+			d.hlFirst = true // l'estensione può essere cambiata
+		}
+	}
+	if msg.show != "" {
+		m.tree.Show(msg.show)
+	}
+	cmds := []tea.Cmd{m.loadTree(), m.loadStatus()}
+	if msg.open {
+		cmds = append(cmds, m.open(msg.to, nil))
+	}
+	return tea.Batch(cmds...)
+}
+
+// ---- terminale ----
+
+func (m *Model) terminal() tea.Cmd {
+	return m.flush(func() tea.Cmd {
+		dir := m.root
+		if cmd := shell.Pane(dir); cmd != nil {
+			return func() tea.Msg {
+				if out, err := cmd.CombinedOutput(); err != nil {
+					return failMsg("Terminale non aperto: " + err.Error() + " " + string(out))
+				}
+				return nil
+			}
+		}
+		return tea.ExecProcess(shell.Full(dir), func(err error) tea.Msg { return shellDoneMsg{err} })
+	})
+}
+
+type shellDoneMsg struct{ err error }
