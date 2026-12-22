@@ -96,11 +96,14 @@ func key(s string) tea.KeyPressMsg {
 		} else if r, ok := strings.CutPrefix(s, "shift+"); ok {
 			k.Mod |= tea.ModShift
 			s = r
+		} else if r, ok := strings.CutPrefix(s, "alt+"); ok {
+			k.Mod |= tea.ModAlt
+			s = r
 		} else {
 			break
 		}
 	}
-	special := map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown, "up": tea.KeyUp,
+	special := map[string]rune{"f10": tea.KeyF10, "enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown, "up": tea.KeyUp,
 		"delete": tea.KeyDelete}
 	if c, ok := special[s]; ok {
 		k.Code = c

@@ -9,36 +9,95 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-type RGB uint32
-
-func (c RGB) Color() color.Color {
-	return color.RGBA{uint8(c >> 16), uint8(c >> 8), uint8(c), 255}
-}
+// RGB è un colore del tema attivo: il valore vero si legge al momento di
+// disegnare, così cambiare tema aggiorna subito tutto lo schermo.
+type RGB uint8
 
 const (
-	Bg       RGB = 0x1e2030
-	Panel    RGB = 0x181926
-	Raised   RGB = 0x2a2d42
-	Line     RGB = 0x3b3f5c
-	Fg       RGB = 0xcad3f5
-	Dim      RGB = 0x7a81a3
-	Accent   RGB = 0xf5c26b // il tuorlo
-	Select   RGB = 0x44507a
-	MatchBg  RGB = 0x5e4d1f
-	Red      RGB = 0xed8796
-	Green    RGB = 0xa6da95
-	Yellow   RGB = 0xeed49f
-	Blue     RGB = 0x8aadf4
-	Purple   RGB = 0xc6a0f6
-	Teal     RGB = 0x8bd5ca
-	Orange   RGB = 0xf5a97f
-	AddBg    RGB = 0x24392f
-	RemoveBg RGB = 0x43293a
+	_ RGB = iota // zero vuol dire nessun colore
+	Bg
+	Panel
+	Raised
+	Line
+	Fg
+	Dim
+	Accent
+	Select
+	MatchBg
+	Red
+	Green
+	Yellow
+	Blue
+	Purple
+	Teal
+	Orange
+	AddBg
+	RemoveBg
+	count
 )
+
+type palette struct {
+	name   string
+	colors [count]uint32
+}
+
+// themes elenca i temi; il primo è quello iniziale.
+var themes = []palette{
+	{"Notte", [count]uint32{
+		Bg: 0x1e2030, Panel: 0x181926, Raised: 0x2a2d42, Line: 0x3b3f5c, Fg: 0xcad3f5, Dim: 0x7a81a3,
+		Accent: 0xf5c26b, // il tuorlo
+		Select: 0x44507a, MatchBg: 0x5e4d1f,
+		Red: 0xed8796, Green: 0xa6da95, Yellow: 0xeed49f, Blue: 0x8aadf4, Purple: 0xc6a0f6, Teal: 0x8bd5ca, Orange: 0xf5a97f,
+		AddBg: 0x24392f, RemoveBg: 0x43293a,
+	}},
+	// marroni, verdi, arancioni, rossi e grigi: blu e viola diventano salvia
+	// e ruggine
+	{"Terra", [count]uint32{
+		Bg: 0x2a211b, Panel: 0x211a15, Raised: 0x3a2e25, Line: 0x57473a, Fg: 0xe9dcc9, Dim: 0xa39382,
+		Accent: 0xf0a04b,
+		Select: 0x5f4836, MatchBg: 0x6b4a12,
+		Red: 0xe8806a, Green: 0xa9bd6b, Yellow: 0xe2bd75, Blue: 0x9cc29a, Purple: 0xe58e56, Teal: 0xb9b3a6, Orange: 0xf0ae6c,
+		AddBg: 0x2f351e, RemoveBg: 0x502a22,
+	}},
+}
+
+var current = &themes[0]
+
+func Names() []string {
+	out := make([]string, len(themes))
+	for i, t := range themes {
+		out[i] = t.name
+	}
+	return out
+}
+
+func Name() string { return current.name }
+
+// Use attiva un tema; un nome sconosciuto riporta a quello iniziale. Va
+// chiamata solo da dove si disegna.
+func Use(name string) {
+	current = &themes[0]
+	for i := range themes {
+		if themes[i].name == name {
+			current = &themes[i]
+		}
+	}
+}
+
+func (c RGB) split() (r, g, b uint8) {
+	v := current.colors[c]
+	return uint8(v >> 16), uint8(v >> 8), uint8(v)
+}
+
+func (c RGB) Color() color.Color {
+	r, g, b := c.split()
+	return color.RGBA{r, g, b, 255}
+}
 
 // Underline aggiunge una sottolineatura colorata allo stile appena impostato.
 func Underline(c RGB) string {
-	return fmt.Sprintf("\x1b[4;58;2;%d;%d;%dm", c>>16, c>>8&255, c&255)
+	r, g, b := c.split()
+	return fmt.Sprintf("\x1b[4;58;2;%d;%d;%dm", r, g, b)
 }
 
 const Reset = "\x1b[0m"
@@ -49,8 +108,9 @@ func SGR(fg, bg RGB, bold bool) string {
 	if bold {
 		b = "1;"
 	}
-	return fmt.Sprintf("\x1b[0;%s38;2;%d;%d;%d;48;2;%d;%d;%dm", b,
-		fg>>16, fg>>8&255, fg&255, bg>>16, bg>>8&255, bg&255)
+	fr, fg_, fb := fg.split()
+	br, bg_, bb := bg.split()
+	return fmt.Sprintf("\x1b[0;%s38;2;%d;%d;%d;48;2;%d;%d;%dm", b, fr, fg_, fb, br, bg_, bb)
 }
 
 // Clean toglie sequenze di escape e caratteri di controllo da un testo esterno.

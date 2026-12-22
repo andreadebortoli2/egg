@@ -81,6 +81,8 @@ func (m *Model) View() tea.View {
 		box, bx, by := m.overlay.View(m.boxW(), m.h-4)
 		x, y := m.place(lines, box)
 		cx, cy, cursor = x+bx, y+by, true
+	case m.help:
+		m.place(lines, m.helpView())
 	case m.finding:
 		cx, cy, cursor = findX, m.h-1, true
 	case m.focus == onEditor && !m.changes && m.doc() != nil:
@@ -169,6 +171,12 @@ func (m *Model) header() string {
 		}
 		right += " "
 	}
+	m.helpBtn = m.w
+	if m.w >= 60 {
+		label := " f10 aiuto "
+		m.helpBtn -= len(label)
+		right += theme.SGR(theme.Dim, theme.Raised, false) + label
+	}
 	m.headerBtn = [2]int{}
 	if m.paneOpen() {
 		label := " terminale × "
@@ -216,7 +224,8 @@ func (m *Model) main() []string {
 	help := []string{"", "  Nessun file aperto", "",
 		"  ctrl+p   cerca un file        ctrl+p >  comandi",
 		"  ctrl+o   apri un'altra repo   ctrl+p %  cerca testo",
-		"  ctrl+ò   terminale            ctrl+q    esci"}
+		"  ctrl+ò   terminale            ctrl+n    nuovo file",
+		"  f10      tutti i comandi base ctrl+q    esci"}
 	for i := range m.bodyH() {
 		s := ""
 		if i < len(help) {
@@ -318,7 +327,7 @@ func (m *Model) status() (string, int) {
 	case m.changes:
 		left = normal + " spazio stage  a tutti  c commit  invio apri  pag↑↓ scorri  esc chiudi"
 	case m.focus == onSidebar && m.showSidebar:
-		left = normal + " invio apri  n nuovo  r rinomina  canc elimina  esc editor"
+		left = normal + " invio apri  n file  N cartella  r rinomina  canc elimina  esc editor"
 	case d != nil:
 		left = normal + " " + theme.Clean(m.rel(d.path))
 		if ds := d.ed.DiagsAt(d.ed.Buf.Primary().Head.Line); len(ds) > 0 {
@@ -388,6 +397,10 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 	if m.dialog != nil {
 		return nil
 	}
+	if m.help {
+		m.help = false
+		return nil
+	}
 	if o := m.overlay; o != nil {
 		x, y := ms.X-m.boxX(), ms.Y-boxY
 		if x < 0 || x >= m.boxW() || y < 0 {
@@ -406,6 +419,7 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		if ms.X >= m.headerBtn[0] && ms.X < m.headerBtn[1] {
 			return m.terminal()
 		}
+		m.help = ms.X >= m.helpBtn
 		return nil
 	}
 	if ms.X < m.sideW() {

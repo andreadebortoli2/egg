@@ -20,8 +20,10 @@ import (
 	"github.com/andreadebortoli2/egg/internal/palette"
 	"github.com/andreadebortoli2/egg/internal/search"
 	"github.com/andreadebortoli2/egg/internal/shell"
+	"github.com/andreadebortoli2/egg/internal/theme"
 	"github.com/andreadebortoli2/egg/internal/trash"
 	"github.com/andreadebortoli2/egg/internal/tree"
+	"github.com/andreadebortoli2/egg/internal/workspace"
 )
 
 type (
@@ -63,6 +65,8 @@ func (m *Model) commands() []command {
 		{"Cerca testo nella repo", "ctrl+p %", func() tea.Cmd { return m.openPalette("%") }, false},
 		{"Git: modifiche (diff)", "ctrl+shift+g", act(keymap.Changes), true},
 		{"Git: pull", "", func() tea.Cmd { return m.runGit("Pull", (*git.Repo).Pull, nil) }, true},
+		{"Git: pull da main", "", func() tea.Cmd { return m.pullFrom("main") }, true},
+		{"Git: pull da un branch…", "", m.pickPull, true},
 		{"Git: fetch --prune", "", func() tea.Cmd { return m.runGit("Fetch", (*git.Repo).FetchPrune, nil) }, true},
 		{"Git: checkout", "", func() tea.Cmd { return m.pickBranch(false) }, true},
 		{"Git: elenco branch", "", func() tea.Cmd { return m.pickBranch(false) }, true},
@@ -72,7 +76,8 @@ func (m *Model) commands() []command {
 		}, true},
 		{"Git: commit", "", m.askCommit, true},
 		{"Git: push", "", func() tea.Cmd { return m.runGit("Push", (*git.Repo).Push, nil) }, true},
-		{"File: nuovo", "", func() tea.Cmd { return m.askCreate(m.currentDir()) }, false},
+		{"File: nuovo", "ctrl+n", act(keymap.NewFile), false},
+		{"Cartella: nuova", "alt+n", act(keymap.NewFolder), false},
 		{"File: rinomina", "", func() tea.Cmd { return m.askRename(m.currentPath()) }, false},
 		{"File: elimina", "", func() tea.Cmd { return m.askDelete(m.currentPath()) }, false},
 		{"File: salva", "ctrl+s", act(keymap.Save), false},
@@ -88,9 +93,14 @@ func (m *Model) commands() []command {
 		{"Vai alla riga", "ctrl+g", act(keymap.GotoLine), false},
 		{"Seleziona prossima ripetizione", "ctrl+d", act(keymap.AddNext), false},
 		{"Seleziona tutte le ripetizioni", "ctrl+shift+l", act(keymap.SelectMatches), false},
+		{"Sposta riga su", "alt+su", act(keymap.MoveUp), false},
+		{"Sposta riga giù", "alt+giù", act(keymap.MoveDown), false},
+		{"Copia riga sotto", "alt+shift+giù", act(keymap.CopyDown), false},
 		{"Annulla", "ctrl+z", act(keymap.Undo), false},
 		{"Ripeti", "ctrl+y", act(keymap.Redo), false},
 		{"Mostra o nascondi albero", "ctrl+b", act(keymap.Sidebar), false},
+		{"Cambia tema", "", m.pickTheme, false},
+		{"Aiuto: comandi base", "f10", act(keymap.Help), false},
 		{"Esci", "ctrl+q", act(keymap.Quit), false},
 	}
 }
@@ -421,6 +431,73 @@ func (m *Model) pickBranch(remove bool) tea.Cmd {
 	}
 }
 
+func (m *Model) pullFrom(branch string) tea.Cmd {
+	return m.runGit("Pull da "+branch, func(r *git.Repo) (string, error) { return r.PullFrom(branch) }, nil)
+}
+
+// pickPull sceglie da quale branch remoto fare pull; si può anche scrivere il
+// nome di uno non ancora scaricato.
+func (m *Model) pickPull() tea.Cmd {
+	p := palette.New("Pull da un branch in "+m.st.Branch, "")
+	p.Hint, p.Note = "filtra o scrivi il nome", "Leggo i branch…"
+	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
+		name := strings.TrimSpace(p.Input.Value())
+		if ok {
+			name = it.Value.(string)
+		}
+		if name == "" {
+			return nil
+		}
+		return m.pullFrom(name)
+	})
+	seq, repo := m.seq, m.repo
+	return func() tea.Msg {
+		remote, err := repo.DefaultRemote()
+		if err != nil {
+			return itemsMsg{seq, nil, err.Error()}
+		}
+		bs, err := repo.Branches()
+		if err != nil {
+			return itemsMsg{seq, nil, err.Error()}
+		}
+		var items []palette.Item
+		for _, b := range bs {
+			if name, ok := strings.CutPrefix(b.Name, remote+"/"); ok && b.Remote {
+				items = append(items, palette.Item{Label: name, Detail: remote, Value: name})
+			}
+		}
+		return itemsMsg{seq, items, ""}
+	}
+}
+
+func (m *Model) pickTheme() tea.Cmd {
+	p := palette.New("Tema", "")
+	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
+		if !ok {
+			return nil
+		}
+		name, file := it.Value.(string), m.stateFile
+		theme.Use(name)
+		m.info("Tema: " + name)
+		return func() tea.Msg {
+			if err := workspace.SetTheme(file, name); err != nil {
+				return failMsg("Tema non ricordato: " + err.Error())
+			}
+			return nil
+		}
+	})
+	var items []palette.Item
+	for _, n := range theme.Names() {
+		detail := ""
+		if n == theme.Name() {
+			detail = "● attuale"
+		}
+		items = append(items, palette.Item{Label: n, Detail: detail, Value: n})
+	}
+	p.SetItems(items)
+	return nil
+}
+
 func (m *Model) askCommit() tea.Cmd {
 	staged := 0
 	for _, f := range m.st.Files {
@@ -487,11 +564,18 @@ func (m *Model) currentDir() string {
 	return dir + "/"
 }
 
-func (m *Model) askCreate(dir string) tea.Cmd {
+func (m *Model) askCreate(dir string, folder bool) tea.Cmd {
 	root, gen := m.root, m.gen
-	m.prompt("Nuovo file", dir, "percorso; con / finale crea una cartella", func(rel string) tea.Cmd {
+	title, hint := "Nuovo file", "percorso; con / finale crea una cartella"
+	if folder {
+		title, hint = "Nuova cartella", "nome, anche annidato: a/b/c"
+	}
+	m.prompt(title, dir, hint, func(rel string) tea.Cmd {
 		if rel == "" || rel == dir {
 			return nil
+		}
+		if folder {
+			rel = strings.TrimRight(rel, `/\`) + "/"
 		}
 		return func() tea.Msg {
 			isDir := strings.HasSuffix(rel, "/") || strings.HasSuffix(rel, `\`)
@@ -560,6 +644,10 @@ func (m *Model) onFileOp(msg fileOpMsg) tea.Cmd {
 			d.path = filepath.Join(msg.to, r)
 			d.hlFirst = true // l'estensione può essere cambiata
 		}
+	}
+	if msg.to != "" && msg.from == "" && !msg.open {
+		m.info("Cartella creata: " + msg.show)
+		m.showSidebar = true
 	}
 	if msg.show != "" {
 		m.tree.Show(msg.show)

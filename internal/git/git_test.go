@@ -243,3 +243,46 @@ func TestSottocartella(t *testing.T) {
 		t.Fatal("non è una repo")
 	}
 }
+
+// Main e il branch attuale sono andati avanti entrambi.
+func TestPullDaAltroBranch(t *testing.T) {
+	r, remote := pushed(t)
+	other := filepath.Join(filepath.Dir(remote), "altro")
+	sh(t, filepath.Dir(remote), "clone", "-q", remote, other)
+	sh(t, r.Root, "switch", "-q", "-c", "feat/z")
+	write(t, r.Root, "z.txt", "z")
+	must(t, r.StageAll())
+	_, err := r.Commit("z")
+	must(t, err)
+	write(t, other, "m.txt", "m")
+	sh(t, other, "add", "-A")
+	sh(t, other, "commit", "-q", "-m", "m")
+	sh(t, other, "push", "-q")
+
+	_, err = r.PullFrom("main")
+	must(t, err)
+	for _, f := range []string{"z.txt", "m.txt"} {
+		if _, err := os.Stat(filepath.Join(r.Root, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if st, _ := r.Status(); st.Branch != "feat/z" || len(st.Files) != 0 {
+		t.Fatalf("%+v", st)
+	}
+
+	write(t, other, "z.txt", "diverso")
+	sh(t, other, "add", "-A")
+	sh(t, other, "commit", "-q", "-m", "z2")
+	sh(t, other, "push", "-q")
+	if _, err = r.PullFrom("main"); err == nil || !strings.Contains(err.Error(), "CONFLICT") {
+		t.Fatal(err)
+	}
+	if f := find(t, r, "z.txt"); f.Letter() != 'U' {
+		t.Fatalf("%+v", f)
+	}
+	for _, n := range []string{"--upload-pack=x", "+main", "main:altro", "non-esiste"} {
+		if _, err := r.PullFrom(n); err == nil {
+			t.Fatal(n)
+		}
+	}
+}

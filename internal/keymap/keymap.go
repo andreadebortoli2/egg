@@ -28,6 +28,12 @@ const (
 	Definition
 	Back
 	NextProblem
+	MoveUp
+	MoveDown
+	CopyDown
+	NewFile
+	NewFolder
+	Help
 	Save
 	Quit
 )
@@ -59,7 +65,12 @@ var keys = map[string]Action{
 	"ctrl+space": Complete, "ctrl+@": Complete,
 	"f1": Hover,
 	"f3": Definition, "shift+f3": Back,
-	"f8": NextProblem,
+	"f8":     NextProblem,
+	"f10":    Help,
+	"alt+up": MoveUp, "alt+down": MoveDown,
+	"alt+shift+down": CopyDown,
+	"ctrl+n":         NewFile,
+	"alt+n":          NewFolder,
 }
 
 func Lookup(key string) Action { return keys[key] }

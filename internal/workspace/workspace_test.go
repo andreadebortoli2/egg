@@ -28,3 +28,15 @@ func TestStato(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTemaRicordato(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "state.json")
+	Update(f, Repo{Path: "/a"})
+	if err := SetTheme(f, "Terra"); err != nil {
+		t.Fatal(err)
+	}
+	Update(f, Repo{Path: "/b"})
+	if s, _ := Forget(f, "/a"); s.Theme != "Terra" || len(s.Repos) != 1 {
+		t.Fatalf("%+v", s)
+	}
+}

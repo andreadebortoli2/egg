@@ -17,6 +17,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/lsp"
 	"github.com/andreadebortoli2/egg/internal/palette"
 	"github.com/andreadebortoli2/egg/internal/shell"
+	"github.com/andreadebortoli2/egg/internal/theme"
 	"github.com/andreadebortoli2/egg/internal/tree"
 	"github.com/andreadebortoli2/egg/internal/workspace"
 )
@@ -124,6 +125,8 @@ type Model struct {
 	pane      *shell.Pane // terminale aperto, nil se non c'è
 	paneBusy  bool        // apertura in corso
 	headerBtn [2]int      // colonne del pulsante che chiude il terminale
+	helpBtn   int         // colonna da cui comincia il pulsante dell'aiuto
+	help      bool        // riquadro dei comandi base aperto
 
 	lsp       *lsp.Manager // nil se spento
 	lspDocs   map[*doc]*lspDoc
@@ -149,6 +152,8 @@ const (
 
 // New prepara egg sulla cartella root; file, se non vuoto, viene aperto subito.
 func New(root, file, stateFile string) *Model {
+	s, _ := workspace.Load(stateFile) // un errore lo segnala poi loadState
+	theme.Use(s.Theme)
 	return &Model{root: root, openFile: file, stateFile: stateFile, w: 80, h: 24,
 		showSidebar: true, focused: true, tree: tree.New(), diff: &diffview.View{}, focus: onSidebar}
 }

@@ -80,9 +80,13 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 
 | Tasto | Azione |
 |---|---|
+| `f10` | Comandi base (anche con un clic su `f10 aiuto` in alto a destra) |
 | `ctrl+o` | Apri una repo recente o un percorso |
 | `ctrl+p` | Cerca un file; `>` comandi; `%` testo nella repo |
 | `ctrl+ò`, `f12` | Apri il terminale nella repo; di nuovo per chiuderlo |
+| `ctrl+n`, `alt+n` | Nuovo file, nuova cartella |
+| `alt+su`, `alt+giù` | Sposta la riga o le righe selezionate |
+| `alt+shift+giù` | Copia sotto la riga o le righe selezionate |
 | `alt+shift+f` | Formatta il file |
 | `ctrl+d` | Seleziona la prossima ripetizione |
 | `ctrl+shift+l` | Seleziona tutte le ripetizioni |
@@ -101,11 +105,17 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 
 I tab si chiudono anche con un clic sulla `×` o con il tasto centrale; il terminale con `terminale ×` in alto a destra. `ctrl+ò` lo chiude anche da dentro il pannello, quando PowerShell è al prompt. Chiuderlo termina i programmi in esecuzione al suo interno.
 
-Nell'albero: `invio` apre, `n` crea (con `/` finale una cartella), `r` rinomina, `canc` sposta nel Cestino.
+Nell'albero: `invio` apre, `n` crea un file, `N` una cartella, `r` rinomina, `canc` sposta nel Cestino.
 
 Nelle modifiche: `spazio` mette o toglie dallo stage, `a` tutto in stage, `c` commit, `invio` apre il file.
 
-Pull, fetch --prune, checkout, branch -d, commit e push sono in `ctrl+p` `>`. egg non usa mai `--force` né `branch -D`.
+Pull, pull da main o da un altro branch, fetch --prune, checkout, branch -d, commit e push sono in `ctrl+p` `>`. egg non usa mai `--force` né `branch -D`.
+
+«Pull da main» e «Pull da un branch» uniscono nel branch attuale quello indicato, preso dal remoto. Se i due sono divergenti fanno un merge, salvo che tu abbia configurato altro in git (`pull.rebase`, `pull.ff`).
+
+I temi sono due, Notte e Terra: si scelgono con «Cambia tema» nella palette e egg ricorda la scelta.
+
+Con il terminale di `ctrl+ò` aperto, Windows Terminal usa `alt+giù` per passare a quel pannello e `alt+shift+giù` per ridimensionarlo. In quel caso i comandi sulle righe restano nella palette.
 
 `ctrl+shift+l` e `ctrl+shift+g` richiedono un terminale che distingua questi tasti, come Windows Terminal 1.25. Altrimenti le stesse azioni sono nella palette.
 

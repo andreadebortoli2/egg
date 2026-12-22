@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
@@ -31,6 +32,7 @@ type Repo struct {
 }
 
 type State struct {
+	Theme string `json:"theme,omitempty"`
 	Repos []Repo `json:"repos"` // dalla più recente
 }
 
@@ -77,9 +79,14 @@ func (s *State) remove(path string) {
 	s.Repos = slices.DeleteFunc(s.Repos, func(r Repo) bool { return SamePath(r.Path, path) })
 }
 
-// Update rilegge il file, così più finestre di egg non si sovrascrivono, e
-// porta la repo in cima all'elenco.
-func Update(file string, r Repo) (State, error) {
+// writing evita che due salvataggi di questa finestra si sovrappongano.
+var writing sync.Mutex
+
+// edit rilegge il file, così più finestre di egg non si sovrascrivono, e lo
+// riscrive con la modifica f.
+func edit(file string, f func(*State)) (State, error) {
+	writing.Lock()
+	defer writing.Unlock()
 	s, err := Load(file)
 	if err != nil {
 		var syn *json.SyntaxError
@@ -89,22 +96,30 @@ func Update(file string, r Repo) (State, error) {
 		os.Rename(file, file+".rotto") // si riparte da capo senza perderlo
 		s = State{}
 	}
-	s.remove(r.Path)
-	s.Repos = append([]Repo{r}, s.Repos...)
-	if len(s.Repos) > maxRecent {
-		s.Repos = s.Repos[:maxRecent]
-	}
+	f(&s)
 	return s, save(file, s)
+}
+
+// Update porta la repo in cima all'elenco.
+func Update(file string, r Repo) (State, error) {
+	return edit(file, func(s *State) {
+		s.remove(r.Path)
+		s.Repos = append([]Repo{r}, s.Repos...)
+		if len(s.Repos) > maxRecent {
+			s.Repos = s.Repos[:maxRecent]
+		}
+	})
+}
+
+// SetTheme ricorda il tema scelto.
+func SetTheme(file, name string) error {
+	_, err := edit(file, func(s *State) { s.Theme = name })
+	return err
 }
 
 // Forget toglie una repo dall'elenco.
 func Forget(file, path string) (State, error) {
-	s, err := Load(file)
-	if err != nil {
-		return s, err
-	}
-	s.remove(path)
-	return s, save(file, s)
+	return edit(file, func(s *State) { s.remove(path) })
 }
 
 func save(file string, s State) error {

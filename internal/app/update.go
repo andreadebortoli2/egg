@@ -276,6 +276,12 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	action := keymap.Lookup(name)
+	if m.help { // un tasto qualsiasi chiude; le scorciatoie funzionano lo stesso
+		m.help = false
+		if action == keymap.None || action == keymap.Help {
+			return nil
+		}
+	}
 	if m.comp != nil && action == keymap.None {
 		if cmd, ok := m.completionKey(name); ok {
 			return cmd
@@ -432,6 +438,13 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		return m.activate(m.active - 1)
 	case keymap.Back:
 		return m.jumpBack()
+	case keymap.Help:
+		m.help = true
+		return nil
+	case keymap.NewFile, keymap.NewFolder:
+		dir := m.currentDir()
+		m.changes = false
+		return m.askCreate(dir, a == keymap.NewFolder)
 	}
 	if d == nil {
 		return nil
@@ -489,7 +502,7 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		if n := b.SelectAllMatches(); n > 0 {
 			m.info(plural(n, "ripetizione selezionata", "ripetizioni selezionate"))
 		}
-	case keymap.Cut, keymap.Paste, keymap.Undo, keymap.Redo:
+	case keymap.Cut, keymap.Paste, keymap.Undo, keymap.Redo, keymap.MoveUp, keymap.MoveDown, keymap.CopyDown:
 		if d.ed.ReadOnly != "" {
 			m.fail("Sola lettura: " + d.ed.ReadOnly)
 			return nil
@@ -505,6 +518,12 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 			b.Undo()
 		case keymap.Redo:
 			b.Redo()
+		case keymap.MoveUp:
+			b.ShiftLines(-1)
+		case keymap.MoveDown:
+			b.ShiftLines(1)
+		case keymap.CopyDown:
+			b.CopyLinesDown()
 		}
 	}
 	d.ed.Reveal()
@@ -572,7 +591,9 @@ func (m *Model) treeKey(name string) tea.Cmd {
 			m.focus = onEditor
 		}
 	case "n":
-		return m.askCreate(m.currentDir())
+		return m.askCreate(m.currentDir(), false)
+	case "N":
+		return m.askCreate(m.currentDir(), true)
 	}
 	if !ok {
 		return nil

@@ -349,7 +349,11 @@ func (m *Model) runGit(name string, f func(*git.Repo) (string, error), then func
 func (m *Model) onGitDone(msg gitDoneMsg) tea.Cmd {
 	m.busy = ""
 	if msg.err != nil {
-		m.dialog = &dialog{msg.name + " non riuscito", msg.err.Error(), nil}
+		text := msg.err.Error()
+		if strings.Contains(text, "CONFLICT") {
+			text += "\n\nCi sono conflitti: apri i file con la U, scegli cosa tenere, poi stage e commit. Per rinunciare, git status nel terminale indica come annullare."
+		}
+		m.dialog = &dialog{msg.name + " non riuscito", text, nil}
 	} else {
 		lines := strings.Split(strings.TrimSpace(msg.out), "\n")
 		text := msg.name + " completato"
@@ -361,7 +365,7 @@ func (m *Model) onGitDone(msg gitDoneMsg) tea.Cmd {
 	if msg.gen != m.gen {
 		return nil
 	}
-	if msg.err == nil && (msg.name == "Pull" || msg.name == "Checkout") {
+	if msg.err == nil && (strings.HasPrefix(msg.name, "Pull") || msg.name == "Checkout") {
 		m.restartLSP() // i file chiusi sono cambiati senza che i server lo sappiano
 	}
 	cmd := m.refresh()

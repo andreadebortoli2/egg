@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -344,23 +345,54 @@ func (r *Repo) DeleteBranch(name string) (string, error) {
 func (r *Repo) Pull() (string, error)       { return r.remote("pull") }
 func (r *Repo) FetchPrune() (string, error) { return r.remote("fetch", "--prune") }
 
+// DefaultRemote è origin, o il primo remoto se origin non c'è.
+func (r *Repo) DefaultRemote() (string, error) {
+	out, err := r.git("remote")
+	if err != nil {
+		return "", err
+	}
+	names := strings.Fields(out)
+	if len(names) == 0 {
+		return "", errors.New("nessun remote configurato")
+	}
+	if slices.Contains(names, "origin") {
+		return "origin", nil
+	}
+	return names[0], nil
+}
+
+// PullFrom unisce nel branch attuale quello indicato, preso dal remoto. Se
+// l'utente non ha configurato come unire branch divergenti fa un merge.
+func (r *Repo) PullFrom(branch string) (string, error) {
+	if _, err := r.git("check-ref-format", "--branch", branch); err != nil {
+		return "", errors.New("nome di branch non valido: " + branch)
+	}
+	remote, err := r.DefaultRemote()
+	if err != nil {
+		return "", err
+	}
+	current, _ := r.git("branch", "--show-current")
+	args := []string{"pull"}
+	if !r.hasConfig("pull.rebase", "pull.ff", "branch."+strings.TrimSpace(current)+".rebase") {
+		args = append(args, "--no-rebase")
+	}
+	return r.remote(append(args, remote, branch)...)
+}
+
+func (r *Repo) hasConfig(keys ...string) bool {
+	return slices.ContainsFunc(keys, func(k string) bool {
+		_, err := r.git("config", "--get", k)
+		return err == nil
+	})
+}
+
 func (r *Repo) Push() (string, error) {
 	if _, err := r.git("rev-parse", "--abbrev-ref", "@{upstream}"); err == nil {
 		return r.remote("push")
 	}
-	remotes, err := r.git("remote")
+	name, err := r.DefaultRemote()
 	if err != nil {
 		return "", err
-	}
-	names := strings.Fields(remotes)
-	if len(names) == 0 {
-		return "", errors.New("nessun remote configurato")
-	}
-	name := names[0]
-	for _, n := range names {
-		if n == "origin" {
-			name = n
-		}
 	}
 	return r.remote("push", "-u", name, "HEAD")
 }
