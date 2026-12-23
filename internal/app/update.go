@@ -1,6 +1,8 @@
 package app
 
 import (
+	"errors"
+	"io/fs"
 	"strings"
 	"time"
 
@@ -15,6 +17,10 @@ import (
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := m.handle(msg)
+	if m.findDiff && !(m.finding && m.changes && m.diff.Inside) { // si è usciti dal diff
+		m.finding, m.findDiff = false, false
+		m.diff.StopFind()
+	}
 	m.layout()
 	m.syncLSP()
 	return m, tea.Batch(cmd, m.watch())
@@ -229,9 +235,14 @@ func (m *Model) onLoaded(msg loadedMsg) tea.Cmd {
 		return nil
 	}
 	if msg.err != nil {
-		m.fail(m.rel(msg.path) + ": " + msg.err.Error())
+		text := ": " + msg.err.Error()
+		if errors.Is(msg.err, fs.ErrNotExist) {
+			text = " non esiste più"
+		}
+		m.fail(m.rel(msg.path) + text)
 		return nil
 	}
+	m.changes = false
 	i := m.indexOf(msg.path)
 	if i < 0 {
 		m.addDoc(msg.path, msg.file)
@@ -471,6 +482,16 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		m.changes = false
 		return m.askCreate(dir, a == keymap.NewFolder)
 	}
+	if a == keymap.Find && m.changes {
+		if !m.diff.Enter() {
+			m.info("Niente in cui cercare")
+			return nil
+		}
+		m.finding, m.findDiff = true, true
+		m.findInput = palette.NewInput("")
+		m.diff.StartFind()
+		return nil
+	}
 	if d == nil {
 		return nil
 	}
@@ -563,8 +584,19 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 
 // findKey gestisce la barra di ricerca; ok=false lascia proseguire il tasto.
 func (m *Model) findKey(k tea.KeyPressMsg, action keymap.Action) (tea.Cmd, bool) {
-	d := m.doc()
-	stop := func() { m.finding = false; d.ed.SetFind("") }
+	stop := func() {
+		m.finding = false
+		if !m.findDiff { // per il diff ci pensa Update
+			m.doc().ed.SetFind("")
+		}
+	}
+	next := func(back bool) {
+		if m.findDiff {
+			m.diff.FindNext(back)
+		} else {
+			m.doc().ed.FindNext(back)
+		}
+	}
 	switch action {
 	case keymap.Paste:
 		return readClipboard, true
@@ -582,9 +614,9 @@ func (m *Model) findKey(k tea.KeyPressMsg, action keymap.Action) (tea.Cmd, bool)
 	case "esc":
 		stop()
 	case "enter", "down":
-		d.ed.FindNext(false)
+		next(false)
 	case "shift+enter", "up":
-		d.ed.FindNext(true)
+		next(true)
 	default:
 		if _, changed := m.findInput.Key(k); changed {
 			m.findChanged()
@@ -594,6 +626,10 @@ func (m *Model) findKey(k tea.KeyPressMsg, action keymap.Action) (tea.Cmd, bool)
 }
 
 func (m *Model) findChanged() {
+	if m.findDiff {
+		m.diff.SetFind(m.findInput.Value())
+		return
+	}
 	d := m.doc()
 	d.ed.SetFind(m.findInput.Value())
 	if !d.ed.FindFrom(m.findOrigin, false) {
@@ -668,7 +704,59 @@ func (m *Model) gitPath(f git.File) string {
 	return (&Model{root: m.repo.Root}).abs(f.Path)
 }
 
+// openOriginal apre il file del diff alla riga scelta.
+func (m *Model) openOriginal() tea.Cmd {
+	path, line, ok := m.diff.Target()
+	if !ok || m.repo == nil {
+		m.fail("Nessun file da aprire")
+		return nil
+	}
+	p := buffer.Pos{Line: line}
+	return m.open(m.gitPath(git.File{Path: path}), &buffer.Sel{Anchor: p, Head: p})
+}
+
+// diffKey gestisce i tasti dentro il riquadro del diff, in sola lettura.
+func (m *Model) diffKey(name string) tea.Cmd {
+	switch name {
+	case "esc":
+		m.diff.Inside = false
+	case "tab":
+		m.diff.Inside, m.diff.OnCommits = false, !m.diff.OnCommits
+		return m.loadDiff()
+	case "up":
+		m.diff.MoveLine(-1)
+	case "down":
+		m.diff.MoveLine(1)
+	case "pgup":
+		m.diff.MoveLine(-m.diff.Page())
+	case "pgdown":
+		m.diff.MoveLine(m.diff.Page())
+	case "home":
+		m.diff.MoveLine(-1 << 30)
+	case "end":
+		m.diff.MoveLine(1 << 30)
+	case "left":
+		m.diff.Scroll(0, -8)
+	case "right":
+		m.diff.Scroll(0, 8)
+	case "n":
+		if !m.diff.NextChange(false) {
+			m.info("Nessun'altra modifica sotto")
+		}
+	case "p":
+		if !m.diff.NextChange(true) {
+			m.info("Nessun'altra modifica sopra")
+		}
+	case "e":
+		return m.openOriginal()
+	}
+	return nil
+}
+
 func (m *Model) changesKey(name string) tea.Cmd {
+	if m.diff.Inside {
+		return m.diffKey(name)
+	}
 	f, ok := m.diff.Selected()
 	ok = ok && !m.diff.OnCommits
 	switch name {
@@ -712,10 +800,9 @@ func (m *Model) changesKey(name string) tea.Cmd {
 		}
 		return m.runGit("Stage", func(r *git.Repo) (string, error) { return "", r.Stage(f) }, nil)
 	case "enter":
-		if ok {
-			p := buffer.Pos{Line: m.diff.Line()}
-			return m.open(m.gitPath(f), &buffer.Sel{Anchor: p, Head: p})
-		}
+		m.diff.Enter()
+	case "e":
+		return m.openOriginal()
 	}
 	return nil
 }

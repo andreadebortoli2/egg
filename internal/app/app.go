@@ -116,6 +116,7 @@ type Model struct {
 	chord string // primo tasto di una sequenza, in attesa del secondo
 
 	finding    bool
+	findDiff   bool // si cerca nel diff, non nell'editor
 	findInput  palette.Input
 	findOrigin buffer.Pos
 
@@ -347,8 +348,8 @@ func (m *Model) indexOf(path string) int {
 
 // open apre un file, o passa al suo tab. at posiziona il cursore.
 func (m *Model) open(path string, at *buffer.Sel) tea.Cmd {
-	m.changes = false
 	if i := m.indexOf(path); i >= 0 {
+		m.changes = false
 		cmd := m.activate(i)
 		if at != nil {
 			m.docs[i].ed.Buf.Select(at.Anchor, at.Head)

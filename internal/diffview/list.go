@@ -60,12 +60,13 @@ func (v *View) Sidebar(w, h int) []theme.Box {
 	fh, ch := v.split(h)
 	v.files.resize(fh, len(v.Files))
 	v.commits.resize(ch, len(v.Commits))
+	onFiles, onCommits := !v.OnCommits && !v.Inside, v.OnCommits && !v.Inside
 	title := func(s string, on bool) string {
 		c := theme.Dim
 		if on {
 			c = theme.Accent
 		}
-		return theme.Heading(s, c, on || !v.OnCommits) // il bordo in comune è acceso con uno dei due
+		return theme.Heading(s, c, on || onFiles) // il bordo in comune è acceso con uno dei due
 	}
 	row := func(l list, i int, on bool) theme.RGB {
 		switch {
@@ -91,9 +92,9 @@ func (v *View) Sidebar(w, h int) []theme.Box {
 				rows = append(rows, empty(i, " nessuna"))
 				continue
 			}
-			rows = append(rows, fileRow(v.Files[i], w, row(v.files, i, !v.OnCommits)))
+			rows = append(rows, fileRow(v.Files[i], w, row(v.files, i, onFiles)))
 		}
-		out = append(out, theme.Box{Title: title(fmt.Sprintf("MODIFICHE %d", len(v.Files)), !v.OnCommits), Rows: rows, On: !v.OnCommits})
+		out = append(out, theme.Box{Title: title(fmt.Sprintf("MODIFICHE %d", len(v.Files)), onFiles), Rows: rows, On: onFiles})
 	}
 	if ch > 0 {
 		s := "COMMIT"
@@ -111,10 +112,10 @@ func (v *View) Sidebar(w, h int) []theme.Box {
 				rows = append(rows, empty(i, s))
 				continue
 			}
-			c, bg := v.Commits[i], row(v.commits, i, v.OnCommits)
+			c, bg := v.Commits[i], row(v.commits, i, onCommits)
 			rows = append(rows, theme.SGR(theme.Dim, bg, false)+theme.Fit(" "+c.Short+" "+theme.SGR(theme.Fg, bg, false)+theme.Clean(c.Subject), w))
 		}
-		out = append(out, theme.Box{Title: title(s, v.OnCommits), Rows: rows, On: v.OnCommits})
+		out = append(out, theme.Box{Title: title(s, onCommits), Rows: rows, On: onCommits})
 	}
 	return out
 }
@@ -156,7 +157,7 @@ func (v *View) at(y int) (commits bool, i int) {
 // l'elenco.
 func (v *View) Click(y int) {
 	commits, i := v.at(y)
-	v.OnCommits = commits
+	v.OnCommits, v.Inside = commits, false
 	if commits && i >= 0 && i < len(v.Commits) {
 		v.commits.sel = i
 	} else if !commits && i >= 0 && i < len(v.Files) {
@@ -201,9 +202,13 @@ func (v *View) SetCommits(cs []git.Commit) {
 		}
 	}
 	v.commits.sel = max(0, min(v.commits.sel, len(cs)-1))
+	if now, _ := v.Commit(); v.OnCommits && now.Hash != cur.Hash {
+		v.Inside = false
+	}
 }
 
 // SetHistory limita i commit a un file; vuoto per tutti.
 func (v *View) SetHistory(path string) {
+	v.Inside = false
 	v.History, v.Commits, v.Loaded, v.commits.sel, v.commits.top = path, nil, false, 0, 0
 }

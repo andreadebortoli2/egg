@@ -145,8 +145,9 @@ Nell'albero: `invio` apre, `n` crea un file, `N` una cartella, `r` o `f2` rinomi
 
 Nelle modifiche la colonna di sinistra ha due elenchi, i file modificati e sotto i commit del branch: `tab` passa dall'uno all'altro.
 
-- File: `spazio` mette o toglie dallo stage, `a` tutto in stage, `c` commit, `invio` apre il file, `canc` scarta le modifiche dopo una conferma. Il file torna all'ultimo commit, anche se era in stage; uno nuovo va nel Cestino.
+- File: `spazio` mette o toglie dallo stage, `a` tutto in stage, `c` commit, `canc` scarta le modifiche dopo una conferma. Il file torna all'ultimo commit, anche se era in stage; uno nuovo va nel Cestino.
 - Commit: a destra compaiono autore, data, messaggio e modifiche, in sola lettura. «Git: cronologia del file» nella palette mostra solo i commit di un file; `esc` torna a tutti.
+- Diff, dei file e dei commit: `invio` o un clic entrano nel riquadro a destra, in sola lettura. Le frecce spostano la riga scelta, `n` e `p` vanno alla modifica dopo e a quella prima, `ctrl+f` cerca nel diff, `esc` torna all'elenco. `e` o un doppio clic aprono il file originale su quella riga; dall'elenco `e` lo apre alla prima modifica visibile. Da un commit si apre il file com'è oggi, quindi la riga può essersi spostata.
 
 «Git: stash, metti da parte le modifiche» svuota la cartella dalle modifiche in corso, compresi i file nuovi, e «Git: stash, riprendi le modifiche» le rimette. Se nel riprenderle c'è un conflitto, lo stash resta nell'elenco.
 

@@ -19,6 +19,7 @@ type View struct {
 	Commits   []git.Commit
 	Loaded    bool   // i commit sono stati letti
 	OnCommits bool   // elenco attivo
+	Inside    bool   // si sta leggendo il diff, non l'elenco
 	History   string // file a cui sono limitati i commit
 	Err       string
 
@@ -30,9 +31,12 @@ type View struct {
 	lines  []git.DiffLine
 	width  int // larghezza per cui è mandato a capo il messaggio del commit
 	digits int
+	cur    int // riga scelta, -1 se non ancora
 	dtop   int
 	dleft  int
 	dh     int
+	w, tw  int // larghezza del riquadro e del testo
+	find   finder
 }
 
 func (v *View) Selected() (git.File, bool) {
@@ -54,6 +58,9 @@ func (v *View) SetFiles(files []git.File) {
 	if away {
 		v.files.top = top
 		v.files.scroll(0, len(files))
+	}
+	if now, _ := v.Selected(); !v.OnCommits && now.Path != cur.Path {
+		v.Inside = false // quello che si leggeva non c'è più
 	}
 }
 
@@ -93,8 +100,9 @@ func (v *View) SetDetail(hash string, d git.Detail, err error) {
 func (v *View) Showing(hash string) bool { return v.shown == "commit:"+hash }
 
 func (v *View) set(what string, d git.Diff, detail *git.Detail, err error) {
-	if what != v.shown {
-		v.dtop, v.dleft = 0, 0
+	other := what != v.shown
+	if other {
+		v.dtop, v.dleft, v.cur = 0, 0, -1
 	}
 	v.shown, v.diff, v.detail, v.lines, v.width, v.Err = what, d, detail, d.Lines, 0, ""
 	if err != nil {
@@ -109,6 +117,15 @@ func (v *View) set(what string, d git.Diff, detail *git.Detail, err error) {
 	if detail == nil {
 		v.Scroll(0, 0)
 	}
+	if v.w > 0 {
+		v.wrap(v.w) // subito: un tasto può arrivare prima del disegno
+	}
+	if other && v.find.text != "" { // si cercava già mentre arrivava
+		v.find.origin = 0
+		v.SetFind(v.find.text)
+	} else {
+		v.search()
+	}
 }
 
 // wrap mette in testa al diff di un commit autore, data e messaggio.
@@ -116,6 +133,7 @@ func (v *View) wrap(w int) {
 	if v.detail == nil || v.width == w {
 		return
 	}
+	before := len(v.lines)
 	v.width = w
 	c := v.detail
 	head := []git.DiffLine{{Kind: git.Note, Text: c.Author + " · " + c.Date.Format("02/01/2006 15:04") + " · " + c.Hash}, {Kind: git.Text}}
@@ -125,6 +143,11 @@ func (v *View) wrap(w int) {
 		}
 	}
 	v.lines = append(append(head, git.DiffLine{Kind: git.Text}), v.diff.Lines...)
+	if v.cur >= 0 { // il messaggio sopra occupa più o meno righe di prima
+		v.cur = max(0, v.cur+len(v.lines)-before)
+	}
+	v.find.origin = max(0, v.find.origin+len(v.lines)-before)
+	v.search()
 }
 
 func (v *View) Scroll(dy, dx int) {
@@ -134,21 +157,6 @@ func (v *View) Scroll(dy, dx int) {
 
 // Page è l'altezza di una pagina di diff.
 func (v *View) Page() int { return max(1, v.dh-2) }
-
-// Line è la riga del file (da zero) corrispondente alla prima modifica visibile.
-func (v *View) Line() int {
-	n := 0
-	for i := v.dtop; i < len(v.lines); i++ {
-		l := v.lines[i]
-		if l.New > 0 {
-			n = l.New
-		}
-		if l.Kind == git.Added || l.Kind == git.Removed && n > 0 {
-			break
-		}
-	}
-	return max(0, n-1)
-}
 
 func (v *View) Title() string {
 	if v.OnCommits {
@@ -169,9 +177,14 @@ func (v *View) Title() string {
 }
 
 func (v *View) Diff(w, h int) []string {
-	v.dh = h
+	v.dh, v.w, v.tw = h, w, max(1, w-v.digits-4)
 	v.wrap(w)
 	v.Scroll(0, 0)
+	cur := -1
+	if v.Inside {
+		v.cur = v.line()
+		cur = v.cur
+	}
 	out := make([]string, h)
 	blank := theme.SGR(theme.Dim, theme.Bg, false) + strings.Repeat(" ", w)
 	for y := range out {
@@ -197,23 +210,29 @@ func (v *View) Diff(w, h int) []string {
 			fg, bg, sign = theme.Green, theme.AddBg, "+"
 		case git.Removed:
 			fg, bg, sign, num = theme.Red, theme.RemoveBg, "-", l.Old
+		}
+		title := func(style string) string { return theme.Fit(style+" "+v.mark(i, shown(l), style), w) }
+		head := theme.Raised
+		if i == cur {
+			bg, head = theme.Select, theme.Select
+		}
+		switch l.Kind {
 		case git.Hunk:
-			out[y] = theme.SGR(theme.Func, theme.Raised, false) + theme.Fit(" "+theme.Clean(l.Text), w)
+			out[y] = title(theme.SGR(theme.Func, head, false))
 			continue
 		case git.FileHead:
-			out[y] = theme.SGR(theme.Accent, theme.Raised, true) + theme.Fit(" "+theme.Clean(l.Text), w)
+			out[y] = title(theme.SGR(theme.Accent, head, true))
 			continue
 		case git.Text:
-			out[y] = theme.SGR(theme.Fg, theme.Bg, false) + theme.Fit(" "+theme.Clean(l.Text), w)
+			out[y] = title(theme.SGR(theme.Fg, bg, false))
 			continue
 		case git.Note:
-			out[y] = theme.SGR(theme.Dim, theme.Bg, false) + theme.Fit(" "+theme.Clean(l.Text), w)
+			out[y] = title(theme.SGR(theme.Dim, bg, false))
 			continue
 		}
-		tw := max(1, w-v.digits-4)
-		text := ansi.Cut(theme.Clean(expandTabs(l.Text)), v.dleft, v.dleft+tw)
+		text := ansi.Cut(v.mark(i, shown(l), theme.SGR(fg, bg, false)), v.dleft, v.dleft+v.tw)
 		out[y] = theme.SGR(theme.Dim, bg, false) + fmt.Sprintf(" %*d ", v.digits, num) +
-			theme.SGR(fg, bg, false) + sign + " " + theme.Fit(text, tw)
+			theme.SGR(fg, bg, false) + sign + " " + theme.Fit(text, v.tw)
 	}
 	return out
 }

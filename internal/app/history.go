@@ -37,7 +37,7 @@ func (m *Model) openChanges(commits bool, history string) tea.Cmd {
 		return nil
 	}
 	m.changes, m.finding, m.showSidebar = true, false, true
-	m.diff.OnCommits = commits
+	m.diff.OnCommits, m.diff.Inside = commits, false
 	var log tea.Cmd
 	if m.diff.History != history {
 		log = m.setHistory(history)

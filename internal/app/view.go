@@ -218,7 +218,11 @@ func (m *Model) sidebar(h int) []string {
 func (m *Model) main() []string {
 	w := m.mainW()
 	if m.changes {
-		return theme.Frame(w, theme.Box{Title: theme.Heading(m.diff.Title(), theme.Fg, false), Rows: m.diff.Diff(w, m.bodyH())})
+		color := theme.Fg
+		if m.diff.Inside {
+			color = theme.Accent
+		}
+		return theme.Frame(w, theme.Box{Title: theme.Heading(m.diff.Title(), color, m.diff.Inside), Rows: m.diff.Diff(w, m.bodyH()), On: m.diff.Inside})
 	}
 	on := m.focus == onEditor || !m.showSidebar
 	if d := m.doc(); d != nil {
@@ -310,9 +314,12 @@ func (m *Model) status() (string, int) {
 	bg := theme.Raised
 	normal := theme.SGR(theme.Fg, bg, false)
 	d := m.doc()
-	if m.finding && d != nil {
-		cur, total := d.ed.FindCount()
-		label := " Trova: "
+	if m.finding && (m.findDiff || d != nil) {
+		label, count := " Trova nel diff: ", m.diff.FindCount
+		if !m.findDiff {
+			label, count = " Trova: ", d.ed.FindCount
+		}
+		cur, total := count()
 		right := fmt.Sprintf(" %d/%d  invio ↓  maiusc+invio ↑  esc ", cur, total)
 		iw := max(5, m.w-len(label)-ansi.StringWidth(right))
 		in, x := m.findInput.View(iw, bg)
@@ -330,10 +337,12 @@ func (m *Model) status() (string, int) {
 			c = theme.Red
 		}
 		left = theme.SGR(c, bg, false) + " " + theme.Clean(m.message)
+	case m.changes && m.diff.Inside:
+		left = normal + " ↑↓ riga  n/p modifica dopo/prima  e apri il file  ctrl+f trova  ←→ di lato  esc elenco"
 	case m.changes && m.diff.OnCommits:
-		left = normal + " ↑↓ commit  pag↑↓ ←→ scorri  tab modifiche  esc " + map[bool]string{true: "chiudi", false: "tutti i commit"}[m.diff.History == ""]
+		left = normal + " ↑↓ commit  invio entra nel diff  pag↑↓ scorri  tab modifiche  esc " + map[bool]string{true: "chiudi", false: "tutti i commit"}[m.diff.History == ""]
 	case m.changes:
-		left = normal + " spazio stage  a tutti  c commit  canc annulla modifiche  invio apri  pag↑↓ scorri  tab commit  esc chiudi"
+		left = normal + " invio entra nel diff  e apri il file  spazio stage  a tutti  c commit  canc scarta  tab commit  esc chiudi"
 	case m.focus == onSidebar && m.showSidebar:
 		left = normal + " invio apri  n file  N cartella  r rinomina  canc elimina  esc editor"
 	case d != nil:
@@ -397,6 +406,8 @@ text:
 
 // ---- mouse ----
 
+const doubleClick = 400 * time.Millisecond
+
 func (m *Model) inEditor(ms tea.Mouse) bool {
 	return !m.changes && m.doc() != nil && ms.X >= m.mainX() && ms.X < m.w-1 && ms.Y >= bodyY && ms.Y < m.h-2
 }
@@ -456,7 +467,22 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		}
 		return nil
 	}
-	if ms.Y == 1 && !m.changes {
+	if m.changes {
+		if ms.Button != tea.MouseLeft || ms.X < m.mainX() || ms.X >= m.w-1 || ms.Y < bodyY || ms.Y >= m.h-2 {
+			return nil
+		}
+		p := buffer.Pos{Line: -1}
+		if m.diff.ClickLine(ms.Y - bodyY) {
+			p.Line = m.diff.Line()
+			if p == m.lastPos && time.Since(m.lastClick) < doubleClick {
+				m.lastClick = time.Time{}
+				return m.openOriginal()
+			}
+		}
+		m.lastPos, m.lastClick = p, time.Now()
+		return nil
+	}
+	if ms.Y == 1 {
 		for i, s := range m.tabSpans() {
 			if x := ms.X - m.mainX(); x >= s.from && x < s.to {
 				onClose := x >= s.to-ansi.StringWidth(closeLabel) && ms.Button == tea.MouseLeft
@@ -484,7 +510,7 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		return nil
 	case ms.Mod.Contains(tea.ModShift):
 		ed.Buf.Select(ed.Buf.Primary().Anchor, p)
-	case p == m.lastPos && time.Since(m.lastClick) < 400*time.Millisecond:
+	case p == m.lastPos && time.Since(m.lastClick) < doubleClick:
 		ed.Buf.SelectWord(p)
 		m.lastClick = time.Time{}
 		return nil
