@@ -101,6 +101,7 @@ func (m *Model) commands() []command {
 		{"Ripeti", "ctrl+y", act(keymap.Redo), false},
 		{"Mostra o nascondi albero", "ctrl+b", act(keymap.Sidebar), false},
 		{"Cambia tema", "", m.pickTheme, false},
+		{"Mostra o nascondi icone dell'albero", "", m.toggleIcons, false},
 		{"Aiuto: comandi base", "f10", act(keymap.Help), false},
 		{"Esci", "ctrl+q", act(keymap.Quit), false},
 	}
@@ -517,6 +518,17 @@ func (m *Model) pickPull() tea.Cmd {
 			}
 		}
 		return itemsMsg{seq, items, ""}
+	}
+}
+
+func (m *Model) toggleIcons() tea.Cmd {
+	m.noIcons = !m.noIcons
+	hide, file := m.noIcons, m.stateFile
+	return func() tea.Msg {
+		if err := workspace.SetNoIcons(file, hide); err != nil {
+			return failMsg("Scelta non ricordata: " + err.Error())
+		}
+		return nil
 	}
 }
 

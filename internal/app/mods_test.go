@@ -72,6 +72,20 @@ func TestTema(t *testing.T) {
 	}
 }
 
+func TestIcone(t *testing.T) {
+	h := openText(t, "x")
+	const file = "\uf0f6" // icona dei .txt
+	if !strings.Contains(h.m.View().Content, file) {
+		t.Fatal("icona assente")
+	}
+	h.keys("ctrl+p")
+	h.typ(">icone")
+	h.keys("enter")
+	if strings.Contains(h.m.View().Content, file) || !New(h.m.root, "", h.m.stateFile).noIcons {
+		t.Fatal("icone non nascoste o scelta dimenticata")
+	}
+}
+
 func TestAiuto(t *testing.T) {
 	h := openText(t, "x")
 	for _, size := range [][2]int{{100, 30}, {130, 12}, {60, 40}, {31, 8}} {

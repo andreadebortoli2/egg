@@ -183,7 +183,7 @@ func (v *View) Diff(w, h int) []string {
 		case git.Removed:
 			fg, bg, sign, num = theme.Red, theme.RemoveBg, "-", l.Old
 		case git.Hunk:
-			out[y] = theme.SGR(theme.Blue, theme.Raised, false) + theme.Fit(" "+theme.Clean(l.Text), w)
+			out[y] = theme.SGR(theme.Func, theme.Raised, false) + theme.Fit(" "+theme.Clean(l.Text), w)
 			continue
 		case git.Note:
 			out[y] = theme.SGR(theme.Dim, theme.Bg, false) + theme.Fit(" "+theme.Clean(l.Text), w)

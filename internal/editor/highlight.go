@@ -56,10 +56,21 @@ func Colorize(path string, lines []string) *Highlight {
 	if err != nil {
 		return h
 	}
+	toks := it.Tokens()
 	h.spans = make([][]Span, len(lines))
 	line, col := 0, 0
-	for tok := it(); tok.Type != chroma.EOFType; tok = it() {
-		c := tokenColor(tok.Type)
+	for i, tok := range toks {
+		prev, next := "", ""
+		if i > 0 {
+			prev = toks[i-1].Value
+			if prev == "." && i > 1 && strings.HasSuffix(toks[i-2].Value, ".") {
+				prev = ".." // i tre puntini non indicano una proprietà
+			}
+		}
+		if i+1 < len(toks) {
+			next = toks[i+1].Value
+		}
+		c := wordColor(tok, prev, next)
 		text := tok.Value
 		for {
 			part, rest, more := strings.Cut(text, "\n")
@@ -83,38 +94,100 @@ func Colorize(path string, lines []string) *Highlight {
 	return h
 }
 
+// control sono le parole che decidono il flusso, distinte dalle altre chiavi.
+var control = map[string]bool{
+	"if": true, "else": true, "elseif": true, "elif": true, "endif": true, "switch": true, "case": true, "default": true, "match": true,
+	"for": true, "foreach": true, "endforeach": true, "while": true, "do": true, "loop": true, "break": true, "continue": true,
+	"return": true, "yield": true, "try": true, "catch": true, "except": true, "finally": true, "throw": true, "raise": true,
+	"await": true, "defer": true, "go": true, "select": true, "goto": true, "fallthrough": true,
+}
+
+// basic sono i tipi che chroma lascia come nomi qualsiasi (PHP).
+var basic = map[string]bool{
+	"int": true, "float": true, "string": true, "bool": true, "array": true, "mixed": true, "object": true,
+	"void": true, "never": true, "callable": true, "iterable": true,
+}
+
+// wordColor sceglie il colore di un token. Molti lexer danno lo stesso tipo a
+// quasi tutti i nomi: funzioni, proprietà, tipi e costanti si riconoscono da
+// ciò che hanno intorno.
+func wordColor(tok chroma.Token, prev, next string) theme.RGB {
+	v := tok.Value
+	switch {
+	case v == "this" || v == "$this" || v == "self" || v == "static" || v == "parent" || v == "super":
+		if tok.Type.InCategory(chroma.Name) || tok.Type.InCategory(chroma.Keyword) {
+			return theme.Self
+		}
+	case tok.Type == chroma.Keyword || tok.Type == chroma.KeywordReserved:
+		switch w := strings.ToLower(v); {
+		case control[w]:
+			return theme.Control
+		case basic[w]:
+			return theme.Type
+		case w == "true" || w == "false" || w == "null":
+			return theme.Const
+		}
+	}
+	if tok.Type != chroma.Name && tok.Type != chroma.NameOther && tok.Type != chroma.NameAttribute {
+		return tokenColor(tok.Type)
+	}
+	member := strings.HasSuffix(prev, "->") || strings.HasSuffix(prev, "::") ||
+		strings.HasSuffix(prev, ".") && !strings.HasSuffix(prev, "..")
+	first := v[strings.LastIndexByte(v, '\\')+1:]
+	upper := first != "" && first[0] >= 'A' && first[0] <= 'Z'
+	switch {
+	case !member && v == "match":
+		return theme.Control
+	case !member && (v == "fn" || v == "enum" || v == "readonly"): // chroma non le conosce in PHP
+		return theme.Keyword
+	case strings.HasPrefix(next, "(") && (member || !upper):
+		return theme.Func
+	case len(v) > 1 && v == first && upper && first == strings.ToUpper(first) && next != "::" && next != ".":
+		return theme.Const
+	case member || tok.Type == chroma.NameAttribute:
+		return theme.Member
+	case upper || basic[v]:
+		return theme.Type
+	}
+	return theme.Fg
+}
+
 func tokenColor(t chroma.TokenType) theme.RGB {
 	switch t {
 	case chroma.KeywordType, chroma.NameClass, chroma.NameNamespace, chroma.NameException:
-		return theme.Yellow
+		return theme.Type
 	case chroma.KeywordConstant, chroma.NameConstant:
-		return theme.Orange
+		return theme.Const
 	case chroma.NameFunction, chroma.NameFunctionMagic, chroma.GenericHeading, chroma.GenericSubheading:
-		return theme.Blue
-	case chroma.NameBuiltin, chroma.NameBuiltinPseudo, chroma.NameDecorator, chroma.NameAttribute:
-		return theme.Teal
+		return theme.Func
+	case chroma.NameBuiltin, chroma.NameBuiltinPseudo, chroma.NameAttribute:
+		return theme.Member
+	case chroma.NameDecorator:
+		return theme.Const
+	case chroma.LiteralStringDoc:
+		return theme.Dim
 	case chroma.NameTag:
-		return theme.Purple
+		return theme.Tag
 	case chroma.NameVariable, chroma.NameVariableClass, chroma.NameVariableGlobal, chroma.NameVariableInstance, chroma.NameVariableMagic:
-		return theme.Red
+		return theme.Var
 	case chroma.GenericInserted:
-		return theme.Green
+		return theme.Str
 	case chroma.GenericDeleted:
-		return theme.Red
-	case chroma.LiteralStringEscape, chroma.LiteralStringInterpol, chroma.LiteralStringRegex:
-		return theme.Orange
+		return theme.Self
+	case chroma.LiteralStringEscape, chroma.LiteralStringInterpol, chroma.LiteralStringRegex, chroma.NameEntity:
+		return theme.Const
 	}
 	switch {
 	case t.InCategory(chroma.Keyword):
-		return theme.Purple
+		return theme.Keyword
 	case t.InCategory(chroma.Comment):
 		return theme.Dim
 	case t.InSubCategory(chroma.LiteralString):
-		return theme.Green
+		return theme.Str
 	case t.InSubCategory(chroma.LiteralNumber):
-		return theme.Orange
+		return theme.Const
 	case t.InCategory(chroma.Operator):
-		return theme.Teal
+		return theme.Op
 	}
 	return theme.Fg
 }

@@ -32,8 +32,9 @@ type Repo struct {
 }
 
 type State struct {
-	Theme string `json:"theme,omitempty"`
-	Repos []Repo `json:"repos"` // dalla più recente
+	Theme   string `json:"theme,omitempty"`
+	NoIcons bool   `json:"noIcons,omitempty"`
+	Repos   []Repo `json:"repos"` // dalla più recente
 }
 
 // File è il percorso dello stato.
@@ -114,6 +115,12 @@ func Update(file string, r Repo) (State, error) {
 // SetTheme ricorda il tema scelto.
 func SetTheme(file, name string) error {
 	_, err := edit(file, func(s *State) { s.Theme = name })
+	return err
+}
+
+// SetNoIcons ricorda se l'albero va mostrato senza icone.
+func SetNoIcons(file string, hide bool) error {
+	_, err := edit(file, func(s *State) { s.NoIcons = hide })
 	return err
 }
 

@@ -17,8 +17,21 @@ Consigliati:
 | Programma | A cosa serve | winget | scoop |
 |---|---|---|---|
 | Windows Terminal 1.25 o successivo | Tutte le scorciatoie e il pannello di `ctrl+ò` | `winget install Microsoft.WindowsTerminal` | |
+| Un Nerd Font | Icone dell'albero: senza, al loro posto si vedono dei quadratini | `winget install DEVCOM.JetBrainsMonoNerdFont` | vedi sotto |
 | PowerShell 7 | Shell del pannello (altrimenti quella di Windows) | `winget install Microsoft.PowerShell` | `scoop install pwsh` |
 | Node.js LTS | Language server e Prettier | `winget install OpenJS.NodeJS.LTS` | `scoop install nodejs-lts` |
+
+Con scoop i font stanno in un bucket a parte, per esempio GoMono:
+
+```powershell
+scoop bucket add nerd-fonts
+```
+
+```powershell
+scoop install nerd-fonts/Go-Mono-NF
+```
+
+Dopo l'installazione il font va scelto in Windows Terminal: Impostazioni → il tuo profilo → Aspetto → Tipo di carattere. In alternativa le icone si nascondono con «Mostra o nascondi icone dell'albero» nella palette.
 
 ### 2. egg
 
@@ -115,6 +128,8 @@ Pull, pull da main o da un altro branch, fetch --prune, checkout, branch -d, com
 «Pull da main» e «Pull da un branch» uniscono nel branch attuale quello indicato, preso dal remoto. Se i due sono divergenti fanno un merge, salvo che tu abbia configurato altro in git (`pull.rebase`, `pull.ff`).
 
 I temi sono due, Notte e Terra: si scelgono con «Cambia tema» nella palette e egg ricorda la scelta.
+
+Nell'albero il colore indica il tipo di file (in Terra solo quello dell'icona, per non stancare gli occhi); lo stato git è il segno a destra (`M`, `A`, `?`… e `●` per le cartelle con modifiche). Le icone richiedono un [Nerd Font](https://www.nerdfonts.com) nel terminale, vedi [Programmi necessari](#1-programmi-necessari).
 
 Con il terminale di `ctrl+ò` aperto, Windows Terminal usa `alt+giù` per passare a quel pannello e `alt+shift+giù` per ridimensionarlo. In quel caso i comandi sulle righe restano nella palette.
 

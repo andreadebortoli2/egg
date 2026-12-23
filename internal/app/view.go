@@ -208,7 +208,7 @@ func (m *Model) sidebar(h int) []string {
 	if d := m.doc(); d != nil {
 		active = m.rel(d.path)
 	}
-	return append(out, m.tree.View(w, h-1, m.focus == onSidebar, active)...)
+	return append(out, m.tree.View(w, h-1, m.focus == onSidebar, active, !m.noIcons)...)
 }
 
 func (m *Model) main() []string {

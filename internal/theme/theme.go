@@ -31,33 +31,56 @@ const (
 	Purple
 	Teal
 	Orange
+	Pink
+	Cyan
 	AddBg
 	RemoveBg
+
+	// colori del codice, separati da quelli dell'interfaccia
+	Keyword
+	Control // if, return…
+	Func
+	Type
+	Const // anche numeri
+	Str
+	Var
+	Member // proprietà e attributi
+	Self   // $this, self
+	Tag
+	Op
 	count
 )
 
 type palette struct {
 	name   string
+	quiet  bool // nell'albero è colorata solo l'icona
 	colors [count]uint32
 }
 
 // themes elenca i temi; il primo è quello iniziale.
 var themes = []palette{
-	{"Notte", [count]uint32{
+	{"Notte", false, [count]uint32{
 		Bg: 0x1e2030, Panel: 0x181926, Raised: 0x2a2d42, Line: 0x3b3f5c, Fg: 0xcad3f5, Dim: 0x7a81a3,
 		Accent: 0xf5c26b, // il tuorlo
 		Select: 0x44507a, MatchBg: 0x5e4d1f,
 		Red: 0xed8796, Green: 0xa6da95, Yellow: 0xeed49f, Blue: 0x8aadf4, Purple: 0xc6a0f6, Teal: 0x8bd5ca, Orange: 0xf5a97f,
+		Pink: 0xf5bde6, Cyan: 0x91d7e3,
 		AddBg: 0x24392f, RemoveBg: 0x43293a,
+		Keyword: 0xc6a0f6, Control: 0xf5bde6, Func: 0x8aadf4, Type: 0xeed49f, Const: 0xf5a97f, Str: 0xa6da95,
+		Var: 0x8bd5ca, Member: 0x91d7e3, Self: 0xed8796, Tag: 0xed8796, Op: 0xf5bde6,
 	}},
-	// marroni, verdi, arancioni, rossi e grigi: blu e viola diventano salvia
-	// e ruggine
-	{"Terra", [count]uint32{
-		Bg: 0x2a211b, Panel: 0x211a15, Raised: 0x3a2e25, Line: 0x57473a, Fg: 0xe9dcc9, Dim: 0xa39382,
-		Accent: 0xf0a04b,
-		Select: 0x5f4836, MatchBg: 0x6b4a12,
-		Red: 0xe8806a, Green: 0xa9bd6b, Yellow: 0xe2bd75, Blue: 0x9cc29a, Purple: 0xe58e56, Teal: 0xb9b3a6, Orange: 0xf0ae6c,
-		AddBg: 0x2f351e, RemoveBg: 0x502a22,
+	// riposante: grigio opaco e pochi toni spenti. Nel codice solo ruggine
+	// (parole chiave), sabbia (funzioni e valori) e muschio (stringhe)
+	{"Terra", true, [count]uint32{
+		Bg: 0x2d2e2f, Panel: 0x282929, Raised: 0x38393a, Line: 0x57595b, Fg: 0xd0ccc4, Dim: 0x989590,
+		Accent: 0xd6aa74,
+		Select: 0x4b4e50, MatchBg: 0x5a4f38,
+		Red: 0xdd9485, Green: 0xa9b48a, Yellow: 0xd0b984, Blue: 0xa5b2ba, Purple: 0xb8abb6, Teal: 0xa5b5a8, Orange: 0xd1a680,
+		Pink: 0xc8aca5, Cyan: 0xa9b8b5,
+		AddBg: 0x2f3a2a, RemoveBg: 0x4a2e2c,
+		Keyword: 0xcc9f82, Control: 0xcc9f82, Self: 0xcc9f82, Tag: 0xcc9f82,
+		Func: 0xcfbb91, Const: 0xcfbb91, Str: 0xa6b08a,
+		Type: 0xd0ccc4, Var: 0xd0ccc4, Member: 0xd0ccc4, Op: 0xb0aca5,
 	}},
 }
 
@@ -72,6 +95,9 @@ func Names() []string {
 }
 
 func Name() string { return current.name }
+
+// Quiet dice se il tema vuole pochi colori: i nomi dei file restano neutri.
+func Quiet() bool { return current.quiet }
 
 // Use attiva un tema; un nome sconosciuto riporta a quello iniziale. Va
 // chiamata solo da dove si disegna.

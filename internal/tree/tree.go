@@ -210,7 +210,9 @@ func (t *Tree) Show(p string) (reload bool) {
 	return reload
 }
 
-func (t *Tree) View(w, h int, focused bool, active string) []string {
+// View disegna l'albero. Il colore dice il tipo di file, il segno a destra
+// lo stato git; icons richiede un Nerd Font nel terminale.
+func (t *Tree) View(w, h int, focused bool, active string, icons bool) []string {
 	t.SetHeight(h)
 	out := make([]string, h)
 	for y := range out {
@@ -220,30 +222,38 @@ func (t *Tree) View(w, h int, focused bool, active string) []string {
 			continue
 		}
 		r := t.rows[i]
-		fg, bg := theme.Fg, theme.Panel
-		st := t.status[r.Path]
-		if st != 0 {
-			fg = theme.StatusColor(st)
-		}
+		bg := theme.Panel
 		if r.Path == active {
 			bg = theme.Raised
 		}
 		if i == t.sel && focused {
 			bg = theme.Select
 		}
-		icon := "  "
+		arrow := "  "
 		if r.Dir {
-			icon = "▸ "
+			arrow = "▸ "
 			if t.expanded[r.Path] {
-				icon = "▾ "
+				arrow = "▾ "
 			}
 		}
-		right := ""
-		if st != 0 && !r.Dir {
-			right = string(st) + " "
+		k := kindOf(r.Path, r.Dir, t.expanded[r.Path])
+		left := theme.SGR(theme.Dim, bg, false) + " " + strings.Repeat("  ", r.Depth) + arrow + theme.SGR(k.color, bg, false)
+		if icons {
+			left += string(k.icon) + "  " // il simbolo sborda nella seconda cella
 		}
-		left := " " + strings.Repeat("  ", r.Depth) + icon + theme.Clean(path.Base(r.Path))
-		out[y] = theme.SGR(fg, bg, false) + theme.Bar(left, right, w)
+		if theme.Quiet() && k.color != theme.Dim {
+			left += theme.SGR(theme.Fg, bg, false)
+		}
+		left += theme.Clean(path.Base(r.Path))
+		right := ""
+		if st := t.status[r.Path]; st != 0 {
+			mark := string(st)
+			if r.Dir {
+				mark = "●"
+			}
+			right = theme.SGR(theme.StatusColor(st), bg, true) + " " + mark + " "
+		}
+		out[y] = theme.Bar(left, right, w)
 	}
 	return out
 }

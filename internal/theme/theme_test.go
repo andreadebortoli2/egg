@@ -34,10 +34,17 @@ func TestTemi(t *testing.T) {
 				t.Errorf("%s: manca il colore %d", n, c)
 			}
 		}
-		for _, fg := range []RGB{Fg, Accent, Red, Green, Yellow, Blue, Purple, Teal, Orange} {
+		for _, fg := range []RGB{Fg, Accent, Red, Green, Yellow, Blue, Purple, Teal, Orange, Pink, Cyan} {
 			for _, bg := range []RGB{Bg, Panel, Raised, AddBg, RemoveBg} {
 				if r := contrast(fg, bg); r < 4.5 {
 					t.Errorf("%s: colore %d su %d ha contrasto %.1f", n, fg, bg, r)
+				}
+			}
+		}
+		for c := Keyword; c < count; c++ {
+			for _, bg := range []RGB{Bg, AddBg, RemoveBg} {
+				if r := contrast(c, bg); r < 4.5 {
+					t.Errorf("%s: codice %d su %d ha contrasto %.1f", n, c, bg, r)
 				}
 			}
 		}

@@ -84,6 +84,7 @@ type overlay struct {
 type Model struct {
 	w, h      int
 	stateFile string
+	noIcons   bool // albero senza icone, per chi non ha un Nerd Font
 	state     workspace.State
 
 	root string
@@ -157,7 +158,7 @@ const (
 func New(root, file, stateFile string) *Model {
 	s, _ := workspace.Load(stateFile) // un errore lo segnala poi loadState
 	theme.Use(s.Theme)
-	return &Model{root: root, openFile: file, stateFile: stateFile, w: 80, h: 24,
+	return &Model{root: root, openFile: file, stateFile: stateFile, noIcons: s.NoIcons, w: 80, h: 24,
 		showSidebar: true, focused: true, tree: tree.New(), diff: &diffview.View{}, focus: onSidebar}
 }
 

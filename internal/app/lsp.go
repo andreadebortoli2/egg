@@ -512,9 +512,9 @@ var kinds = map[int]struct {
 	mark  string
 	color theme.RGB
 }{
-	2: {"ƒ", theme.Blue}, 3: {"ƒ", theme.Blue}, 4: {"ƒ", theme.Blue}, 5: {"p", theme.Teal}, 6: {"v", theme.Red},
-	7: {"C", theme.Yellow}, 8: {"I", theme.Yellow}, 9: {"M", theme.Yellow}, 10: {"p", theme.Teal}, 13: {"E", theme.Yellow},
-	14: {"k", theme.Purple}, 21: {"c", theme.Orange}, 22: {"S", theme.Yellow},
+	2: {"ƒ", theme.Func}, 3: {"ƒ", theme.Func}, 4: {"ƒ", theme.Func}, 5: {"p", theme.Member}, 6: {"v", theme.Var},
+	7: {"C", theme.Type}, 8: {"I", theme.Type}, 9: {"M", theme.Type}, 10: {"p", theme.Member}, 13: {"E", theme.Type},
+	14: {"k", theme.Keyword}, 21: {"c", theme.Const}, 22: {"S", theme.Type},
 }
 
 func (c *completion) view(maxW, maxH int) []string {
