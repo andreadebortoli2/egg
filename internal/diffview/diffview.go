@@ -45,11 +45,16 @@ func (v *View) Selected() (git.File, bool) {
 // SetFiles aggiorna l'elenco mantenendo il file selezionato.
 func (v *View) SetFiles(files []git.File) {
 	cur, ok := v.Selected()
+	top, away := v.files.top, v.files.away()
 	v.Files = files
 	if ok {
 		v.Select(cur.Path)
 	}
 	v.files.move(0, len(files))
+	if away {
+		v.files.top = top
+		v.files.scroll(0, len(files))
+	}
 }
 
 func (v *View) Select(path string) bool {

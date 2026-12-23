@@ -1,6 +1,7 @@
 package tree
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -48,5 +49,46 @@ func TestVista(t *testing.T) {
 		if s := ansi.Strip(v[1]); !strings.HasSuffix(s, "M ") {
 			t.Errorf("%q", s)
 		}
+	}
+}
+
+// egg rilegge le cartelle ogni pochi secondi: chi ha scorso con la rotella
+// deve restare dov'è.
+func TestRileggereNonScorre(t *testing.T) {
+	list := func(first ...Entry) map[string][]Entry {
+		for i := range 100 {
+			first = append(first, Entry{fmt.Sprintf("f%02d", i), false})
+		}
+		return map[string][]Entry{"": first}
+	}
+	top := func(tr *Tree) string { return tr.rows[tr.top].Path }
+	tr := New()
+	tr.SetHeight(10)
+	tr.SetDirs(list())
+	tr.Scroll(50)
+	tr.SetDirs(list())
+	if top(tr) != "f50" {
+		t.Fatal(top(tr))
+	}
+	tr.SetDirs(list(Entry{"a", false})) // un file nuovo più su
+	if top(tr) != "f50" {
+		t.Fatal(top(tr))
+	}
+	if r, _ := tr.Selected(); r.Path != "f00" {
+		t.Fatal(r)
+	}
+	tr.SetDirs(map[string][]Entry{"": {{"solo", false}}})
+	if tr.top != 0 {
+		t.Fatal(tr.top)
+	}
+	tr.SetDirs(list())
+	tr.Scroll(50)
+	tr.Move(1) // da tastiera si torna alla selezione
+	if tr.sel < tr.top || tr.sel >= tr.top+tr.h {
+		t.Fatal(tr.sel, tr.top)
+	}
+	tr.Show("f90")
+	if tr.sel < tr.top || tr.sel >= tr.top+tr.h {
+		t.Fatal(tr.sel, tr.top)
 	}
 }

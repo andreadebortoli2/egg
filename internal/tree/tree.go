@@ -86,9 +86,25 @@ func Load(root string, dirs []string) map[string][]Entry {
 	return out
 }
 
+// SetDirs aggiorna il contenuto delle cartelle. Arriva anche da solo ogni
+// pochi secondi, quindi non sposta la vista di chi ha scorso lontano dalla
+// selezione.
 func (t *Tree) SetDirs(dirs map[string][]Entry) {
+	top, first := t.top, ""
+	if top > 0 && top < len(t.rows) {
+		first = t.rows[top].Path
+	}
+	away := len(t.rows) > 0 && (t.sel < top || t.sel >= top+t.h)
+	waiting := t.pending
 	t.dirs = dirs
 	t.rebuild()
+	if away && t.pending == waiting { // non è comparso il file da mostrare
+		if i := t.index(first); i >= 0 {
+			top = i
+		}
+		t.top = top
+		t.Scroll(0)
+	}
 }
 
 // SetStatus riceve lo stato git per percorso; le cartelle lo ereditano.

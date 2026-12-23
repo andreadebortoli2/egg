@@ -24,6 +24,10 @@ func (l *list) reveal(n int) {
 	l.scroll(0, n)
 }
 
+// away dice se si è scorso lontano dalla selezione: in quel caso un
+// aggiornamento non deve riportarci lì.
+func (l *list) away() bool { return l.h > 0 && (l.sel < l.top || l.sel >= l.top+l.h) }
+
 func (l *list) scroll(d, n int) { l.top = max(0, min(l.top+d, n-l.h)) }
 
 func (l *list) resize(h, n int) {
@@ -184,12 +188,15 @@ func (v *View) Commit() (git.Commit, bool) {
 // SetCommits aggiorna l'elenco mantenendo il commit selezionato.
 func (v *View) SetCommits(cs []git.Commit) {
 	cur, ok := v.Commit()
+	away := v.commits.away()
 	v.Commits, v.Loaded = cs, true
 	if ok {
 		for i, c := range cs {
 			if c.Hash == cur.Hash && i != v.commits.sel {
 				v.commits.sel = i
-				v.commits.reveal(len(cs))
+				if !away {
+					v.commits.reveal(len(cs))
+				}
 			}
 		}
 	}
