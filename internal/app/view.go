@@ -14,11 +14,13 @@ import (
 	"github.com/andreadebortoli2/egg/internal/welcome"
 )
 
-// Righe dello schermo: 0 intestazione, 1 tab, 2..h-2 corpo, h-1 stato.
+// Righe dello schermo: 0 intestazione, 1 bordo con i tab, 2..h-3 corpo, h-2
+// bordo, h-1 stato.
 const bodyY = 2
 
-func (m *Model) bodyH() int { return max(1, m.h-bodyY-1) }
+func (m *Model) bodyH() int { return max(1, m.h-bodyY-2) }
 
+// sideW è la larghezza della colonna laterale, bordi esclusi.
 func (m *Model) sideW() int {
 	if !m.showSidebar {
 		return 0
@@ -26,15 +28,18 @@ func (m *Model) sideW() int {
 	return min(max(20, m.w/4), 40, max(1, m.w-20))
 }
 
-// mainX è la colonna dove inizia l'editor, dopo la linea divisoria.
+// mainX è la colonna dove inizia l'editor, dentro il suo bordo.
 func (m *Model) mainX() int {
 	if s := m.sideW(); s > 0 {
-		return s + 1
+		return s + 3
 	}
-	return 0
+	return 1
 }
 
-func (m *Model) mainW() int { return max(1, m.w-m.mainX()) }
+func (m *Model) mainW() int { return max(1, m.w-m.mainX()-1) }
+
+// onSide dice se una colonna dello schermo è nella parte laterale.
+func (m *Model) onSide(x int) bool { return x < m.mainX()-1 }
 
 func (m *Model) layout() {
 	if d := m.doc(); d != nil {
@@ -63,10 +68,9 @@ func (m *Model) View() tea.View {
 	lines := make([]string, 0, m.h)
 	lines = append(lines, m.header())
 	side, main := m.sidebar(m.bodyH()+1), m.main()
-	sep := theme.SGR(theme.Line, theme.Bg, false) + "│"
 	for y := range main {
 		if side != nil {
-			lines = append(lines, side[y]+sep+main[y])
+			lines = append(lines, side[y]+main[y])
 		} else {
 			lines = append(lines, main[y])
 		}
@@ -105,7 +109,7 @@ func (m *Model) View() tea.View {
 // popup disegna suggerimenti o informazioni accanto al cursore: sotto se c'è
 // posto, altrimenti sopra.
 func (m *Model) popup(lines []string, cx, cy int) {
-	below, above := m.h-2-cy, cy-bodyY
+	below, above := m.h-3-cy, cy-bodyY
 	room := below
 	if below < 5 && above > below {
 		room = above
@@ -128,7 +132,7 @@ func (m *Model) popup(lines []string, cx, cy int) {
 		y = cy - len(box)
 	}
 	w := ansi.StringWidth(box[0])
-	overlayAt(lines, box, max(m.mainX(), min(cx, m.w-w)), y, w, m.w)
+	overlayAt(lines, box, max(m.mainX(), min(cx, m.mainX()+m.mainW()-w)), y, w, m.w)
 }
 
 // overlayAt disegna box, largo w, sopra le righe dello schermo.
@@ -156,89 +160,90 @@ func (m *Model) place(lines, box []string) (x, y int) {
 
 func (m *Model) header() string {
 	bg := theme.Panel
-	left := theme.SGR(theme.Accent, bg, true) + " egg " + theme.SGR(theme.Fg, bg, false) + " " + theme.Clean(filepath.Base(m.root))
-	left += theme.SGR(theme.Dim, bg, false) + "  " + theme.Clean(filepath.Dir(m.root))
-	right := ""
+	dim := theme.SGR(theme.Dim, bg, false)
+	left := theme.SGR(theme.Accent, bg, true) + " egg " + dim + "│ " + theme.SGR(theme.Fg, bg, true) + theme.Clean(filepath.Base(m.root)) +
+		dim + "  " + theme.Clean(filepath.Dir(m.root))
+	var info []string
 	if m.repo != nil && m.st.Branch != "" {
-		right = theme.SGR(theme.Purple, bg, false) + " " + theme.Clean(m.st.Branch)
+		s := theme.SGR(theme.Purple, bg, false) + theme.Clean(m.st.Branch)
 		if m.st.Ahead > 0 {
-			right += fmt.Sprintf(" ↑%d", m.st.Ahead)
+			s += fmt.Sprintf(" ↑%d", m.st.Ahead)
 		}
 		if m.st.Behind > 0 {
-			right += fmt.Sprintf(" ↓%d", m.st.Behind)
+			s += fmt.Sprintf(" ↓%d", m.st.Behind)
 		}
+		info = append(info, s)
 		if n := len(m.st.Files); n > 0 {
-			right += theme.SGR(theme.Yellow, bg, false) + fmt.Sprintf("  ±%d", n)
+			info = append(info, theme.SGR(theme.Yellow, bg, false)+fmt.Sprintf("±%d", n))
 		}
-		right += " "
 	}
+	right := theme.Parts(bg, info)
 	m.helpBtn = m.w
 	if m.w >= 60 {
-		label := " f10 aiuto "
-		m.helpBtn -= len(label)
-		right += theme.SGR(theme.Dim, theme.Raised, false) + label
+		help := theme.Parts(bg, []string{"f10 aiuto"})
+		m.helpBtn -= ansi.StringWidth(help) - 1 // il divisore non fa parte del pulsante
+		right += help
 	}
 	m.headerBtn = [2]int{}
 	if m.paneOpen() {
-		label := " terminale × "
+		label := theme.Parts(bg, []string{theme.SGR(theme.Teal, bg, false) + "terminale ×"})
 		end := m.w - ansi.StringWidth(right)
-		m.headerBtn = [2]int{end - ansi.StringWidth(label), end}
-		right = theme.SGR(theme.Teal, theme.Raised, false) + label + theme.SGR(theme.Fg, bg, false) + right
+		m.headerBtn = [2]int{end - ansi.StringWidth(label) + 1, end}
+		right = label + right
 	}
 	return theme.Bar(left, right, m.w)
 }
 
+// sidebar disegna la colonna laterale riquadrata; h comprende i titoli.
 func (m *Model) sidebar(h int) []string {
 	w := m.sideW()
 	if w == 0 {
 		return nil
 	}
 	if m.changes {
-		return m.diff.Sidebar(w, h)
+		return theme.Frame(w, m.diff.Sidebar(w, h)...)
 	}
-	title := " FILE"
+	on := m.focus == onSidebar
 	color := theme.Dim
-	if m.focus == onSidebar {
+	if on {
 		color = theme.Accent
 	}
-	out := []string{theme.SGR(color, theme.Panel, true) + theme.Fit(title, w)}
 	active := ""
 	if d := m.doc(); d != nil {
 		active = m.rel(d.path)
 	}
-	return append(out, m.tree.View(w, h-1, m.focus == onSidebar, active, !m.noIcons)...)
+	return theme.Frame(w, theme.Box{Title: theme.Heading("FILE", color, on), Rows: m.tree.View(w, h-1, on, active, !m.noIcons), On: on})
 }
 
 func (m *Model) main() []string {
 	w := m.mainW()
 	if m.changes {
-		title := theme.SGR(theme.Accent, theme.Raised, true) + theme.Fit(m.diff.Title(), w)
-		return append([]string{title}, m.diff.Diff(w, m.bodyH())...)
+		return theme.Frame(w, theme.Box{Title: theme.Heading(m.diff.Title(), theme.Fg, false), Rows: m.diff.Diff(w, m.bodyH())})
 	}
-	out := []string{m.tabBar()}
+	on := m.focus == onEditor || !m.showSidebar
 	if d := m.doc(); d != nil {
-		return append(out, d.ed.View()...)
+		return theme.Frame(w, theme.Box{Title: m.tabBar(on), Rows: d.ed.View(), On: on})
 	}
-	return append(out, welcome.View(w, m.bodyH())...)
+	return theme.Frame(w, theme.Box{Rows: welcome.View(w, m.bodyH()), On: on})
 }
 
 // closeLabel è il pulsante che chiude un tab, in fondo alla sua etichetta.
 const closeLabel = " × "
 
 type tabSpan struct {
-	from, to int // colonne nell'area dei tab
+	from, to int // colonne nel bordo dell'editor
 	label    string
 }
 
-// tabSpans calcola la posizione dei tab, facendo scorrere la barra finché
-// quello attivo è visibile.
+// tabSpans calcola la posizione dei tab nel bordo, con una cella tra l'uno e
+// l'altro, facendoli scorrere finché quello attivo è visibile.
 func (m *Model) tabSpans() []tabSpan {
 	names := map[string]int{}
 	for _, d := range m.docs {
 		names[filepath.Base(d.path)]++
 	}
 	spans := make([]tabSpan, len(m.docs))
-	x := 0
+	x := 1
 	for i, d := range m.docs {
 		n := filepath.Base(d.path)
 		if names[n] > 1 {
@@ -253,12 +258,12 @@ func (m *Model) tabSpans() []tabSpan {
 		}
 		label := " " + theme.Clean(n) + " " + mark + closeLabel
 		spans[i] = tabSpan{x, x + ansi.StringWidth(label), label}
-		x = spans[i].to
+		x = spans[i].to + 1
 	}
 	if len(spans) == 0 {
 		return nil
 	}
-	off := max(0, spans[m.active].to-m.mainW())
+	off := max(0, spans[m.active].to+1-m.mainW())
 	for i := range spans {
 		spans[i].from -= off
 		spans[i].to -= off
@@ -266,25 +271,38 @@ func (m *Model) tabSpans() []tabSpan {
 	return spans
 }
 
-func (m *Model) tabBar() string {
+// tabBar mette i tab nel bordo dell'editor: ─ altro × ┤ attivo × ├──
+func (m *Model) tabBar(on bool) string {
 	w := m.mainW()
+	line := theme.SGR(theme.LineColor(on), theme.Bg, false)
 	var sb strings.Builder
 	spans := m.tabSpans()
-	for i, s := range spans {
-		fg, bg := theme.Dim, theme.Panel
+	for i := range len(spans) + 1 {
+		edge := "─"
+		switch i {
+		case m.active:
+			edge = "┤"
+		case m.active + 1:
+			edge = "├"
+		}
+		sb.WriteString(line + edge)
+		if i == len(spans) {
+			break
+		}
+		fg := theme.Dim
 		if i == m.active {
-			fg, bg = theme.Fg, theme.Bg
+			fg = theme.Fg
 		}
 		if m.docs[i].conflict || m.docs[i].saveErr != "" {
 			fg = theme.Red
 		}
-		sb.WriteString(theme.SGR(fg, bg, i == m.active) + s.label)
+		sb.WriteString(theme.SGR(fg, theme.Bg, i == m.active) + spans[i].label)
 	}
-	line := sb.String()
-	if len(spans) > 0 && spans[0].from < 0 {
-		line = ansi.Cut(line, -spans[0].from, -spans[0].from+w)
+	off := 0
+	if len(spans) > 0 {
+		off = 1 - spans[0].from
 	}
-	return line + theme.SGR(theme.Dim, theme.Panel, false) + theme.Fit("", w-ansi.StringWidth(line))
+	return ansi.Cut(sb.String(), off, off+w)
 }
 
 // status disegna l'ultima riga e indica la colonna del cursore di ricerca.
@@ -324,27 +342,27 @@ func (m *Model) status() (string, int) {
 			left = theme.SGR(ds[0].Color(), bg, false) + " " + theme.Clean(ds[0].Message)
 		}
 	}
-	right := ""
+	var right []string
 	if d != nil && !m.changes {
 		p := d.ed.Buf.Primary().Head
-		right = fmt.Sprintf(" Riga %d, Col %d", p.Line+1, buffer.VisualCol(d.ed.Buf.Line(p.Line), p.Col)+1)
 		if n := len(d.ed.Buf.Sels()); n > 1 {
-			right = fmt.Sprintf(" %d cursori ", n) + right
+			right = append(right, fmt.Sprintf("%d cursori", n))
 		}
+		right = append(right, fmt.Sprintf("Riga %d, Col %d", p.Line+1, buffer.VisualCol(d.ed.Buf.Line(p.Line), p.Col)+1))
 		if d.ed.ReadOnly != "" {
-			right += "  sola lettura"
+			right = append(right, "sola lettura")
 		}
 		eol := "LF"
 		if d.format.CRLF {
 			eol = "CRLF"
 		}
-		right += "  " + eol
+		right = append(right, eol)
 		if d.ed.HL != nil {
-			right += "  " + d.ed.HL.Lang
+			right = append(right, d.ed.HL.Lang)
 		}
-		right = theme.SGR(theme.Dim, bg, false) + right + m.lspStatus(d) + " "
+		right = append(right, m.lspStatus(d)...)
 	}
-	return normal + theme.Bar(left, right, m.w), 0
+	return normal + theme.Bar(left, theme.Parts(bg, right), m.w), 0
 }
 
 func (m *Model) dialogView() []string {
@@ -380,7 +398,7 @@ text:
 // ---- mouse ----
 
 func (m *Model) inEditor(ms tea.Mouse) bool {
-	return !m.changes && m.doc() != nil && ms.X >= m.mainX() && ms.Y >= bodyY && ms.Y < m.h-1
+	return !m.changes && m.doc() != nil && ms.X >= m.mainX() && ms.X < m.w-1 && ms.Y >= bodyY && ms.Y < m.h-2
 }
 
 func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
@@ -416,10 +434,10 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		m.help = ms.X >= m.helpBtn
 		return nil
 	}
-	if ms.X < m.sideW() {
+	if m.onSide(ms.X) {
 		y := ms.Y - bodyY
 		if m.changes {
-			if ms.Button != tea.MouseLeft || ms.Y >= m.h-1 {
+			if ms.Button != tea.MouseLeft || ms.Y >= m.h-2 {
 				return nil
 			}
 			m.diff.Click(ms.Y - 1)
@@ -511,12 +529,12 @@ func (m *Model) onWheel(ms tea.Mouse) tea.Cmd {
 	case m.dialog != nil:
 	case m.overlay != nil:
 		m.overlay.Scroll(dy)
-	case m.changes && ms.X >= m.mainX():
+	case m.changes && !m.onSide(ms.X):
 		m.diff.Scroll(dy, dx)
 	case m.changes:
 		m.diff.ScrollList(ms.Y-1, dy)
 		return m.moreLog()
-	case ms.X < m.sideW():
+	case m.onSide(ms.X):
 		m.tree.Scroll(dy)
 	case m.doc() != nil:
 		m.doc().ed.Scroll(dy, dx)

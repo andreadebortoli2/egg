@@ -3,9 +3,6 @@ package diffview
 import (
 	"fmt"
 	"path"
-	"strings"
-
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/andreadebortoli2/egg/internal/git"
 	"github.com/andreadebortoli2/egg/internal/theme"
@@ -54,8 +51,8 @@ func (v *View) split(h int) (files, commits int) {
 	return files, rest - files
 }
 
-// Sidebar disegna i file modificati e, sotto, i commit.
-func (v *View) Sidebar(w, h int) []string {
+// Sidebar disegna i file modificati e, sotto, i commit; h comprende i titoli.
+func (v *View) Sidebar(w, h int) []theme.Box {
 	fh, ch := v.split(h)
 	v.files.resize(fh, len(v.Files))
 	v.commits.resize(ch, len(v.Commits))
@@ -64,7 +61,7 @@ func (v *View) Sidebar(w, h int) []string {
 		if on {
 			c = theme.Accent
 		}
-		return theme.SGR(c, theme.Panel, true) + theme.Fit(s, w)
+		return theme.Heading(s, c, on || !v.OnCommits) // il bordo in comune è acceso con uno dei due
 	}
 	row := func(l list, i int, on bool) theme.RGB {
 		switch {
@@ -81,27 +78,25 @@ func (v *View) Sidebar(w, h int) []string {
 		}
 		return theme.SGR(theme.Dim, theme.Panel, false) + theme.Fit(s, w)
 	}
-	out := make([]string, 0, h)
+	var out []theme.Box
 	if fh > 0 {
-		out = append(out, title(fmt.Sprintf(" MODIFICHE %d", len(v.Files)), !v.OnCommits))
+		rows := make([]string, 0, fh)
 		for y := range fh {
 			i := v.files.top + y
 			if i >= len(v.Files) {
-				out = append(out, empty(i, " nessuna"))
+				rows = append(rows, empty(i, " nessuna"))
 				continue
 			}
-			out = append(out, fileRow(v.Files[i], w, row(v.files, i, !v.OnCommits)))
+			rows = append(rows, fileRow(v.Files[i], w, row(v.files, i, !v.OnCommits)))
 		}
+		out = append(out, theme.Box{Title: title(fmt.Sprintf("MODIFICHE %d", len(v.Files)), !v.OnCommits), Rows: rows, On: !v.OnCommits})
 	}
 	if ch > 0 {
-		s := " COMMIT "
+		s := "COMMIT"
 		if v.History != "" {
-			s = " COMMIT DI " + theme.Clean(path.Base(v.History)) + " "
+			s = "COMMIT DI " + theme.Clean(path.Base(v.History))
 		}
-		if fh > 0 {
-			s += strings.Repeat("─", max(0, w-ansi.StringWidth(s)))
-		}
-		out = append(out, title(s, v.OnCommits))
+		rows := make([]string, 0, ch)
 		for y := range ch {
 			i := v.commits.top + y
 			if i >= len(v.Commits) {
@@ -109,12 +104,13 @@ func (v *View) Sidebar(w, h int) []string {
 				if !v.Loaded {
 					s = " leggo…"
 				}
-				out = append(out, empty(i, s))
+				rows = append(rows, empty(i, s))
 				continue
 			}
 			c, bg := v.Commits[i], row(v.commits, i, v.OnCommits)
-			out = append(out, theme.SGR(theme.Dim, bg, false)+theme.Fit(" "+c.Short+" "+theme.SGR(theme.Fg, bg, false)+theme.Clean(c.Subject), w))
+			rows = append(rows, theme.SGR(theme.Dim, bg, false)+theme.Fit(" "+c.Short+" "+theme.SGR(theme.Fg, bg, false)+theme.Clean(c.Subject), w))
 		}
+		out = append(out, theme.Box{Title: title(s, v.OnCommits), Rows: rows, On: v.OnCommits})
 	}
 	return out
 }

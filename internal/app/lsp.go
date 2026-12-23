@@ -809,28 +809,26 @@ func (m *Model) nextProblem() {
 }
 
 // lspStatus è la parte della barra di stato sui problemi e sul server.
-func (m *Model) lspStatus(d *doc) string {
+func (m *Model) lspStatus(d *doc) []string {
 	if m.lsp == nil {
-		return ""
+		return nil
 	}
-	s := ""
+	var out []string
 	errs, warns := d.ed.DiagCount()
 	if errs > 0 {
-		s += theme.SGR(theme.Red, theme.Raised, false) + fmt.Sprintf("  ✖ %d", errs)
+		out = append(out, theme.SGR(theme.Red, theme.Raised, false)+fmt.Sprintf("✖ %d", errs))
 	}
 	if warns > 0 {
-		s += theme.SGR(theme.Yellow, theme.Raised, false) + fmt.Sprintf("  ▲ %d", warns)
+		out = append(out, theme.SGR(theme.Yellow, theme.Raised, false)+fmt.Sprintf("▲ %d", warns))
 	}
-	s += theme.SGR(theme.Dim, theme.Raised, false)
 	name, ready, err := m.lsp.Status(d.path)
 	switch {
 	case name == "":
+		return out
 	case err != nil:
-		s += "  " + name + " ✗"
+		name += " ✗"
 	case !ready:
-		s += "  " + name + " …"
-	default:
-		s += "  " + name
+		name += " …"
 	}
-	return s
+	return append(out, name)
 }

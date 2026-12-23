@@ -148,19 +148,19 @@ func (v *View) Line() int {
 func (v *View) Title() string {
 	if v.OnCommits {
 		if c, ok := v.Commit(); ok {
-			return fmt.Sprintf(" %s  +%d -%d", c.Short, v.diff.Added, v.diff.Removed)
+			return fmt.Sprintf("%s  +%d -%d", c.Short, v.diff.Added, v.diff.Removed)
 		}
-		return " Nessun commit"
+		return "Nessun commit"
 	}
 	f, ok := v.Selected()
 	if !ok {
-		return " Nessuna modifica"
+		return "Nessuna modifica"
 	}
 	name := f.Path
 	if f.Orig != "" {
 		name = f.Orig + " → " + f.Path
 	}
-	return fmt.Sprintf(" %s  +%d -%d", theme.Clean(name), v.diff.Added, v.diff.Removed)
+	return fmt.Sprintf("%s  +%d -%d", theme.Clean(name), v.diff.Added, v.diff.Removed)
 }
 
 func (v *View) Diff(w, h int) []string {
