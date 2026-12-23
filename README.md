@@ -1,12 +1,40 @@
 # egg
 
-Editor da terminale per lavorare sulle repository git, scritto in Go.
+Editor da terminale per lavorare sulle repository git, per Windows.
 
 ## Installazione
 
-### 1. egg
+Apri **PowerShell** dal menu Start, senza «Esegui come amministratore». Copia un comando alla volta, premi invio e aspetta che finisca prima di passare al successivo.
 
-Con [scoop](https://scoop.sh), che installa anche ripgrep:
+**1. Controlla se hai scoop**, il programma che installa egg:
+
+```powershell
+scoop --version
+```
+
+Se compare un errore rosso, installalo con questi due comandi (al primo, se chiede conferma, rispondi `S` o `Y`). Altrimenti vai al punto 2.
+
+```powershell
+Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+```powershell
+Invoke-RestMethod https://get.scoop.sh | Invoke-Expression
+```
+
+**2. Controlla se hai git:**
+
+```powershell
+git --version
+```
+
+Se compare un errore rosso:
+
+```powershell
+scoop install git
+```
+
+**3. Installa egg:**
 
 ```powershell
 scoop bucket add egg https://github.com/andreadebortoli2/egg
@@ -16,27 +44,63 @@ scoop bucket add egg https://github.com/andreadebortoli2/egg
 scoop install egg/egg
 ```
 
-Per aggiornare, con egg chiuso: `scoop update`, poi `scoop update egg`.
+**4. Controlla che sia andato tutto bene.** Chiudi PowerShell, riaprilo e scrivi:
 
-Il primo comando serve una volta sola: dice a scoop che questa repo contiene il pacchetto. Le versioni pubblicate, con le novità di ognuna, sono nella pagina [Releases](https://github.com/andreadebortoli2/egg/releases). Senza scoop si può scaricare da lì lo zip per Windows (`amd64` per la maggior parte dei PC, `arm64` per quelli ARM) e mettere `egg.exe` in una cartella del `PATH`, oppure [compilare dai sorgenti](#compilare-dai-sorgenti).
+```powershell
+egg --version
+```
 
-### 2. Programmi necessari
+Deve rispondere `egg` e un numero, uguale a quello dell'[ultima versione](https://github.com/andreadebortoli2/egg/releases/latest). Se risponde `egg dev` o altro, vedi [Qualcosa non va](#qualcosa-non-va).
 
-| Programma | A cosa serve | winget | scoop |
-|---|---|---|---|
-| Git | Repository, diff, branch | `winget install Git.Git` | `scoop install git` |
-| ripgrep | Ricerca di file e testo | `winget install BurntSushi.ripgrep.MSVC` | `scoop install ripgrep` |
+**5. Aprilo** nella cartella del tuo progetto:
 
-Consigliati:
+```powershell
+cd C:\percorso\del\progetto
+```
 
-| Programma | A cosa serve | winget | scoop |
-|---|---|---|---|
-| Windows Terminal 1.25 o successivo | Tutte le scorciatoie e il pannello di `ctrl+ò` | `winget install Microsoft.WindowsTerminal` | |
-| Un Nerd Font | Icone dell'albero: senza, al loro posto si vedono dei quadratini | `winget install DEVCOM.JetBrainsMonoNerdFont` | vedi sotto |
-| PowerShell 7 | Shell del pannello (altrimenti quella di Windows) | `winget install Microsoft.PowerShell` | `scoop install pwsh` |
-| Node.js LTS | Language server e Prettier | `winget install OpenJS.NodeJS.LTS` | `scoop install nodejs-lts` |
+```powershell
+egg
+```
 
-Con scoop i font stanno in un bucket a parte, per esempio GoMono:
+`f10` mostra i comandi, `ctrl+q` esce.
+
+## Aggiornamento
+
+Chiudi egg e lancia:
+
+```powershell
+scoop update; scoop update egg
+```
+
+Servono tutti e due: il primo scarica l'elenco delle novità, il secondo aggiorna egg. Poi controlla con `egg --version`.
+
+## Qualcosa non va
+
+**`egg --version` risponde `egg dev`.** Stai usando una vecchia copia compilata a mano, che non si aggiorna. Cerca dov'è:
+
+```powershell
+where.exe egg
+```
+
+Quella giusta contiene `scoop\shims`. Se ce n'è una in `go\bin`, chiudi egg ed eliminala:
+
+```powershell
+Remove-Item "$HOME\go\bin\egg.exe"
+```
+
+Poi riapri PowerShell. Se `scoop\shims` non compariva, riparti dal punto 3 dell'installazione.
+
+**`egg` non viene riconosciuto.** Chiudi tutte le finestre del terminale e riaprine una. Se non basta, ripeti il punto 3.
+
+**La versione resta vecchia dopo l'aggiornamento.** Controlla che egg sia chiuso in tutte le finestre e ripeti il comando di [aggiornamento](#aggiornamento) intero.
+
+**Al posto delle icone ci sono dei quadratini.** Manca il font: vedi qui sotto.
+
+## Extra facoltativi
+
+egg funziona già così. Installa solo quello che ti serve, poi riavvia egg.
+
+### Icone dell'albero
 
 ```powershell
 scoop bucket add nerd-fonts
@@ -46,55 +110,43 @@ scoop bucket add nerd-fonts
 scoop install nerd-fonts/Go-Mono-NF
 ```
 
-Dopo l'installazione il font va scelto in Windows Terminal: Impostazioni → il tuo profilo → Aspetto → Tipo di carattere. In alternativa le icone si nascondono con «Mostra o nascondi icone dell'albero» nella palette.
+Poi scegli il font in Windows Terminal: Impostazioni → il tuo profilo → Aspetto → Tipo di carattere. Se preferisci farne a meno: `ctrl+p`, scrivi `>icone` e scegli «Mostra o nascondi icone dell'albero».
 
-### 3. Language server (facoltativi)
+### Terminale
 
-Danno suggerimenti, problemi, definizioni, utilizzi e rinomina dei simboli. egg avvia da solo quelli che trova nel `PATH`; senza, l'editor funziona lo stesso.
+Alcune scorciatoie e il pannello di `ctrl+ò` richiedono Windows Terminal 1.25 o successivo:
 
-| File | Server | Installazione |
-|---|---|---|
-| PHP | intelephense | `npm install -g intelephense` |
-| JS, TS | TypeScript 7, che ha il server integrato | `npm install -g typescript` |
-| Python | pyright | `npm install -g pyright` |
-| Go | gopls | `go install golang.org/x/tools/gopls@latest` |
-| HTML, CSS, JSON, Blade (solo i tag HTML) | vscode-langservers-extracted | `npm install -g vscode-langservers-extracted` |
+```powershell
+winget install Microsoft.WindowsTerminal
+```
 
-Tutti quelli su npm insieme:
+### Suggerimenti ed errori nel codice
+
+Per PHP, JavaScript, TypeScript, Python, HTML, CSS e JSON serve Node.js (se `node --version` risponde, salta il primo comando):
+
+```powershell
+scoop install nodejs-lts
+```
 
 ```powershell
 npm install -g intelephense typescript pyright vscode-langservers-extracted
 ```
 
-Se presenti, egg usa anche phpactor, basedpyright e, con TypeScript 5 o 6, typescript-language-server o vtsls.
-
-### 4. Formatter (facoltativi)
-
-Servono per `alt+shift+f`. Go e JSON funzionano senza installare nulla.
-
-| File | Formatter | Installazione |
-|---|---|---|
-| PHP | Pint, nel progetto | `composer require laravel/pint --dev` |
-| JS, TS, CSS, HTML, Vue, Markdown, YAML | Prettier, nel progetto o globale | `npm install -g prettier` |
-| Python | ruff (o black) | `winget install astral-sh.ruff` oppure `scoop install ruff` |
-
-### Compilare dai sorgenti
-
-Serve Go 1.27 o successivo (`winget install GoLang.Go` oppure `scoop install go`).
+Per Go, con Go già installato:
 
 ```powershell
-git clone https://github.com/andreadebortoli2/egg.git
+go install golang.org/x/tools/gopls@latest
 ```
 
-```powershell
-cd egg
-```
+### Formattazione con `alt+shift+f`
 
-```powershell
-go install .
-```
+Go e JSON funzionano senza installare nulla.
 
-Le librerie Go si scaricano da sole. `egg.exe` finisce in `%USERPROFILE%\go\bin`, che deve essere nel `PATH`. Per aggiornare: `git pull`, poi di nuovo `go install .` con egg chiuso. Se è installato anche con scoop, parte quello che viene prima nel `PATH`: lo mostra `where.exe egg`.
+| File | Comando |
+|---|---|
+| JS, TS, CSS, HTML, Vue, Markdown, YAML | `npm install -g prettier` |
+| Python | `scoop install ruff` |
+| PHP (dentro il progetto) | `composer require laravel/pint --dev` |
 
 ## Uso
 
@@ -110,13 +162,24 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 
 ## Scorciatoie
 
+Le principali:
+
 | Tasto | Azione |
 |---|---|
 | `f10` | Comandi base (anche con un clic su `f10 aiuto` in alto a destra) |
 | `ctrl+o` | Apri una repo recente o un percorso |
 | `ctrl+p` | Cerca un file; `>` comandi; `%` testo nella repo |
-| `alt+c`, `alt+w` | Nella ricerca `%`: distingui maiuscole/minuscole, solo parole intere (anche con un clic) |
 | `ctrl+ò`, `f12` | Apri il terminale nella repo; di nuovo per chiuderlo |
+| `ctrl+f`, `ctrl+g` | Trova, vai alla riga |
+| `ctrl+b` | Vai all'albero; di nuovo per nasconderlo |
+| `ctrl+shift+g` | Modifiche, diff e cronologia dei commit |
+| `ctrl+s`, `ctrl+w`, `ctrl+q` | Salva, chiudi tab, esci |
+
+Tutte le altre:
+
+| Tasto | Azione |
+|---|---|
+| `alt+c`, `alt+w` | Nella ricerca `%`: distingui maiuscole/minuscole, solo parole intere (anche con un clic) |
 | `ctrl+n`, `alt+n` | Nuovo file, nuova cartella |
 | `alt+su`, `alt+giù` | Sposta la riga o le righe selezionate |
 | `alt+shift+giù` | Copia sotto la riga o le righe selezionate |
@@ -126,11 +189,7 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 | `ctrl+shift+l` | Seleziona tutte le ripetizioni |
 | `ctrl+c`, `ctrl+x`, `ctrl+v` | Copia, taglia, incolla (senza selezione: la riga) |
 | `ctrl+z`, `ctrl+y` | Annulla, ripeti |
-| `ctrl+f`, `ctrl+g` | Trova, vai alla riga |
-| `ctrl+b` | Vai all'albero; di nuovo per nasconderlo |
-| `ctrl+shift+g` | Modifiche, diff e cronologia dei commit |
 | `ctrl+pgup`, `ctrl+pgdn` | Cambia tab |
-| `ctrl+s`, `ctrl+w`, `ctrl+q` | Salva, chiudi tab, esci |
 | `ctrl+spazio` | Suggerimenti (compaiono anche scrivendo; `invio` o `tab` accetta) |
 | `f1` | Informazioni sul simbolo e sul problema sotto il cursore |
 | `f3`, `ctrl+clic` | Vai alla definizione; `shift+f3` torna indietro |
@@ -139,9 +198,19 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 | `f8` | Prossimo problema |
 | `alt+clic` | Aggiungi un cursore |
 
+### Tab e terminale
+
 I tab si chiudono anche con un clic sulla `×` o con il tasto centrale; il terminale con `terminale ×` in alto a destra. `ctrl+ò` lo chiude anche da dentro il pannello, quando PowerShell è al prompt. Chiuderlo termina i programmi in esecuzione al suo interno.
 
+Con il terminale di `ctrl+ò` aperto, Windows Terminal usa `alt+giù` per passare a quel pannello e `alt+shift+giù` per ridimensionarlo. In quel caso i comandi sulle righe restano nella palette.
+
+`ctrl+shift+l` e `ctrl+shift+g` richiedono un terminale che distingua questi tasti, come Windows Terminal 1.25. Altrimenti le stesse azioni sono nella palette.
+
+### Albero dei file
+
 Nell'albero: `invio` apre, `n` crea un file, `N` una cartella, `r` o `f2` rinomina, `canc` sposta nel Cestino.
+
+### Modifiche e commit
 
 Nelle modifiche la colonna di sinistra ha due elenchi, i file modificati e sotto i commit del branch: `tab` passa dall'uno all'altro.
 
@@ -149,19 +218,19 @@ Nelle modifiche la colonna di sinistra ha due elenchi, i file modificati e sotto
 - Commit: a destra compaiono autore, data, messaggio e modifiche, in sola lettura. «Git: cronologia del file» nella palette mostra solo i commit di un file; `esc` torna a tutti.
 - Diff, dei file e dei commit: `invio` o un clic entrano nel riquadro a destra, in sola lettura. Le frecce spostano la riga scelta, `n` e `p` vanno alla modifica dopo e a quella prima, `ctrl+f` cerca nel diff, `esc` torna all'elenco. `e` o un doppio clic aprono il file originale su quella riga; dall'elenco `e` lo apre alla prima modifica visibile. Da un commit si apre il file com'è oggi, quindi la riga può essersi spostata.
 
+### Comandi git
+
 «Git: stash, metti da parte le modifiche» svuota la cartella dalle modifiche in corso, compresi i file nuovi, e «Git: stash, riprendi le modifiche» le rimette. Se nel riprenderle c'è un conflitto, lo stash resta nell'elenco.
 
 Pull, pull da main o da un altro branch, fetch --prune, checkout, branch -d, commit e push sono in `ctrl+p` `>`. egg non usa mai `--force` né `branch -D`.
 
 «Pull da main» e «Pull da un branch» uniscono nel branch attuale quello indicato, preso dal remoto. Se i due sono divergenti fanno un merge, salvo che tu abbia configurato altro in git (`pull.rebase`, `pull.ff`).
 
+### Temi e colori
+
 I temi sono due, Notte e Terra: si scelgono con «Cambia tema» nella palette e egg ricorda la scelta.
 
-Nell'albero il colore indica il tipo di file (in Terra solo quello dell'icona, per non stancare gli occhi); lo stato git è il segno a destra (`M`, `A`, `?`… e `●` per le cartelle con modifiche). Le icone richiedono un [Nerd Font](https://www.nerdfonts.com) nel terminale, vedi [Programmi necessari](#2-programmi-necessari).
-
-Con il terminale di `ctrl+ò` aperto, Windows Terminal usa `alt+giù` per passare a quel pannello e `alt+shift+giù` per ridimensionarlo. In quel caso i comandi sulle righe restano nella palette.
-
-`ctrl+shift+l` e `ctrl+shift+g` richiedono un terminale che distingua questi tasti, come Windows Terminal 1.25. Altrimenti le stesse azioni sono nella palette.
+Nell'albero il colore indica il tipo di file (in Terra solo quello dell'icona, per non stancare gli occhi); lo stato git è il segno a destra (`M`, `A`, `?`… e `●` per le cartelle con modifiche). Le icone richiedono un [Nerd Font](https://www.nerdfonts.com) nel terminale, vedi [Icone dell'albero](#icone-dellalbero).
 
 ## Language server
 
@@ -169,7 +238,27 @@ La barra di stato mostra il server del file aperto: `…` in avvio, `✗` se man
 
 La rinomina (`f2`) riguarda anche i file non aperti: se sono coinvolti altri file, egg li elenca e chiede conferma. In PHP intelephense la offre solo con la licenza a pagamento.
 
+egg avvia da solo i server che trova. Se presenti, usa anche phpactor, basedpyright e, con TypeScript 5 o 6, typescript-language-server o vtsls. Per Python formatta anche con black.
+
 ## Sviluppo
+
+Questa parte serve solo a chi modifica il codice di egg: per usarlo segui l'[installazione](#installazione). Serve Go 1.27 o successivo.
+
+```powershell
+git clone https://github.com/andreadebortoli2/egg.git
+```
+
+```powershell
+cd egg
+```
+
+```powershell
+go run .
+```
+
+Evita `go install .`: crea una seconda copia di egg, che risponde `egg dev` e non si aggiorna con scoop.
+
+Per i test:
 
 ```powershell
 go test ./...
