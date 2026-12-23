@@ -69,18 +69,18 @@ var themes = []palette{
 		Keyword: 0xc6a0f6, Control: 0xf5bde6, Func: 0x8aadf4, Type: 0xeed49f, Const: 0xf5a97f, Str: 0xa6da95,
 		Var: 0x8bd5ca, Member: 0x91d7e3, Self: 0xed8796, Tag: 0xed8796, Op: 0xf5bde6,
 	}},
-	// riposante: grigio opaco e pochi toni spenti. Nel codice solo ruggine
+	// riposante: grigio e pochi toni caldi. Nel codice solo ruggine
 	// (parole chiave), sabbia (funzioni e valori) e muschio (stringhe)
 	{"Terra", true, [count]uint32{
-		Bg: 0x2d2e2f, Panel: 0x282929, Raised: 0x38393a, Line: 0x57595b, Fg: 0xd0ccc4, Dim: 0x989590,
-		Accent: 0xd6aa74,
-		Select: 0x4b4e50, MatchBg: 0x5a4f38,
-		Red: 0xdd9485, Green: 0xa9b48a, Yellow: 0xd0b984, Blue: 0xa5b2ba, Purple: 0xb8abb6, Teal: 0xa5b5a8, Orange: 0xd1a680,
-		Pink: 0xc8aca5, Cyan: 0xa9b8b5,
-		AddBg: 0x2f3a2a, RemoveBg: 0x4a2e2c,
-		Keyword: 0xcc9f82, Control: 0xcc9f82, Self: 0xcc9f82, Tag: 0xcc9f82,
-		Func: 0xcfbb91, Const: 0xcfbb91, Str: 0xa6b08a,
-		Type: 0xd0ccc4, Var: 0xd0ccc4, Member: 0xd0ccc4, Op: 0xb0aca5,
+		Bg: 0x262728, Panel: 0x202122, Raised: 0x333436, Line: 0x55575a, Fg: 0xe3ded4, Dim: 0x9a968e,
+		Accent: 0xe6ac66,
+		Select: 0x4a4e52, MatchBg: 0x65502a,
+		Red: 0xe88c79, Green: 0xabbf7c, Yellow: 0xdfc079, Blue: 0x9bb5c8, Purple: 0xbfa8c0, Teal: 0x9bbca6, Orange: 0xe0a672,
+		Pink: 0xd6a89e, Cyan: 0x9cbfbd,
+		AddBg: 0x29351f, RemoveBg: 0x472824,
+		Keyword: 0xdf9b70, Control: 0xdf9b70, Self: 0xdf9b70, Tag: 0xdf9b70,
+		Func: 0xe2c484, Const: 0xe2c484, Str: 0xabbf7c,
+		Type: 0xe3ded4, Var: 0xe3ded4, Member: 0xe3ded4, Op: 0xbdb7ac,
 	}},
 }
 
