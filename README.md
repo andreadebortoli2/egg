@@ -104,6 +104,8 @@ egg <percorso>   apre una cartella o un file
 egg --keys       mostra i tasti ricevuti dal terminale
 ```
 
+Senza file aperti, al posto dell'editor c'è un uovo con i comandi principali intorno.
+
 I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra, prima di ogni operazione git e in uscita. Se un file è cambiato anche su disco, egg chiede quale versione tenere.
 
 ## Scorciatoie

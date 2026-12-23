@@ -11,6 +11,7 @@ import (
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/theme"
+	"github.com/andreadebortoli2/egg/internal/welcome"
 )
 
 // Righe dello schermo: 0 intestazione, 1 tab, 2..h-2 corpo, h-1 stato.
@@ -218,19 +219,7 @@ func (m *Model) main() []string {
 	if d := m.doc(); d != nil {
 		return append(out, d.ed.View()...)
 	}
-	help := []string{"", "  Nessun file aperto", "",
-		"  ctrl+p   cerca un file        ctrl+p >  comandi",
-		"  ctrl+o   apri un'altra repo   ctrl+p %  cerca testo",
-		"  ctrl+ò   terminale            ctrl+n    nuovo file",
-		"  f10      tutti i comandi base ctrl+q    esci"}
-	for i := range m.bodyH() {
-		s := ""
-		if i < len(help) {
-			s = help[i]
-		}
-		out = append(out, theme.SGR(theme.Dim, theme.Bg, false)+theme.Fit(s, w))
-	}
-	return out
+	return append(out, welcome.View(w, m.bodyH())...)
 }
 
 // closeLabel è il pulsante che chiude un tab, in fondo alla sua etichetta.
