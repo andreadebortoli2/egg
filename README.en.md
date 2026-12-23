@@ -175,7 +175,7 @@ The main ones:
 |---|---|
 | `f10` | Basic commands (or click `f10 help` at the top right) |
 | `ctrl+o` | Open a recent repo or a path |
-| `ctrl+p` | Find a file; `>` commands; `%` text in the repo |
+| `ctrl+p` | Find a file; `>` commands; `%` text in the repo (except files ignored by git, such as `.env`) |
 | `f12`, `ctrl+ò` | Open the terminal in the repo; again to close it |
 | `ctrl+f`, `ctrl+g` | Find, go to line |
 | `ctrl+b` | Go to the file tree; again to hide it |
@@ -255,7 +255,7 @@ Pull, pull from main or another branch, fetch --prune, checkout, branch -d, comm
 
 There are two themes, Night and Earth: choose with "Change theme" in the palette and egg remembers your choice.
 
-In the tree the colour shows the file type (in Earth only the icon is coloured, to be easy on the eyes); the git status is the mark on the right (`M`, `A`, `?`… and `●` for folders with changes). Icons need a [Nerd Font](https://www.nerdfonts.com) in the terminal, see [Tree icons](#tree-icons).
+In the tree the colour shows the file type (in Earth only the icon is coloured, to be easy on the eyes); the git status is the mark on the right (`M`, `A`, `?`… and `●` for folders with changes). Files and folders ignored by git have a fainter name and icon. Icons need a [Nerd Font](https://www.nerdfonts.com) in the terminal, see [Tree icons](#tree-icons).
 
 ## Language servers
 

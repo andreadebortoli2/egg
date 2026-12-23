@@ -97,11 +97,16 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	case treeMsg:
 		if msg.gen == m.gen {
 			m.tree.SetDirs(msg.dirs)
+			return m.loadIgnored(msg.dirs)
+		}
+	case ignoredMsg:
+		if msg.gen == m.gen {
+			m.tree.SetIgnored(msg.list)
 		}
 	case repoMsg:
 		if msg.gen == m.gen {
 			m.repo = msg.repo
-			return m.loadStatus()
+			return tea.Batch(m.loadStatus(), m.loadTree())
 		}
 	case statusMsg:
 		return m.onStatus(msg)

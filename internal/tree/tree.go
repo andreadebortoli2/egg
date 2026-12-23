@@ -34,6 +34,7 @@ type Tree struct {
 	h        int
 	pending  string // percorso da selezionare quando compare
 	status   map[string]byte
+	ignored  map[string]bool
 }
 
 func New() *Tree {
@@ -120,6 +121,51 @@ func (t *Tree) SetStatus(files map[string]byte) {
 			t.status[d] = 'M'
 		}
 	}
+}
+
+// SetIgnored riceve i percorsi ignorati da git, disegnati più tenui.
+func (t *Tree) SetIgnored(paths map[string]bool) { t.ignored = paths }
+
+// Ignored chiede a check quali voci lette da Load sono ignorate. git non
+// risponde per ciò che sta oltre un collegamento o in un'altra repo: lì vale
+// la risposta data per la cartella. Va eseguita fuori da Update.
+func Ignored(root string, dirs map[string][]Entry, check func([]string) (map[string]bool, error)) (map[string]bool, error) {
+	outside := func(dir string) bool {
+		for d := dir; d != "" && d != "."; d = path.Dir(d) {
+			p := filepath.Join(root, filepath.FromSlash(d))
+			if info, err := os.Lstat(p); err != nil || info.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+				return true
+			}
+			if _, err := os.Lstat(filepath.Join(p, ".git")); err == nil {
+				return true
+			}
+		}
+		return false
+	}
+	var ask, inherit []string
+	for d, es := range dirs {
+		out := outside(d)
+		for _, e := range es {
+			if p := path.Join(d, e.Name); out {
+				inherit = append(inherit, p)
+			} else {
+				ask = append(ask, p)
+			}
+		}
+	}
+	list, err := check(ask)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range inherit {
+		for d := path.Dir(p); d != "."; d = path.Dir(d) {
+			if list[d] {
+				list[p] = true
+				break
+			}
+		}
+	}
+	return list, nil
 }
 
 func (t *Tree) rebuild() {
@@ -254,12 +300,20 @@ func (t *Tree) View(w, h int, focused bool, active string, icons bool) []string 
 			}
 		}
 		k := kindOf(r.Path, r.Dir, t.expanded[r.Path])
-		left := theme.SGR(theme.Dim, bg, false) + " " + strings.Repeat("  ", r.Depth) + arrow + theme.SGR(k.color, bg, false)
+		left := theme.SGR(theme.Dim, bg, false) + " " + strings.Repeat("  ", r.Depth) + arrow
+		// i colori già tenui restano come sono, o non si leggerebbero
+		ink := func(c theme.RGB) string {
+			if t.ignored[r.Path] && c != theme.Dim {
+				return theme.Muted(c, bg)
+			}
+			return theme.SGR(c, bg, false)
+		}
+		left += ink(k.color)
 		if icons {
 			left += string(k.icon) + "  " // il simbolo sborda nella seconda cella
 		}
 		if theme.Quiet() && k.color != theme.Dim {
-			left += theme.SGR(theme.Fg, bg, false)
+			left += ink(theme.Fg)
 		}
 		left += theme.Clean(path.Base(r.Path))
 		right := ""

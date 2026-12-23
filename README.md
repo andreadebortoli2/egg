@@ -175,7 +175,7 @@ Le principali:
 |---|---|
 | `f10` | Comandi base (anche con un clic su `f10 aiuto` in alto a destra) |
 | `ctrl+o` | Apri una repo recente o un percorso |
-| `ctrl+p` | Cerca un file; `>` comandi; `%` testo nella repo |
+| `ctrl+p` | Cerca un file; `>` comandi; `%` testo nella repo (esclusi i file ignorati da git, come `.env`) |
 | `ctrl+ò`, `f12` | Apri il terminale nella repo; di nuovo per chiuderlo |
 | `ctrl+f`, `ctrl+g` | Trova, vai alla riga |
 | `ctrl+b` | Vai all'albero; di nuovo per nasconderlo |
@@ -255,7 +255,7 @@ Pull, pull da main o da un altro branch, fetch --prune, checkout, branch -d, com
 
 I temi sono due, Notte e Terra: si scelgono con «Cambia tema» nella palette e egg ricorda la scelta.
 
-Nell'albero il colore indica il tipo di file (in Terra solo quello dell'icona, per non stancare gli occhi); lo stato git è il segno a destra (`M`, `A`, `?`… e `●` per le cartelle con modifiche). Le icone richiedono un [Nerd Font](https://www.nerdfonts.com) nel terminale, vedi [Icone dell'albero](#icone-dellalbero).
+Nell'albero il colore indica il tipo di file (in Terra solo quello dell'icona, per non stancare gli occhi); lo stato git è il segno a destra (`M`, `A`, `?`… e `●` per le cartelle con modifiche). I file e le cartelle ignorati da git hanno nome e icona più tenui. Le icone richiedono un [Nerd Font](https://www.nerdfonts.com) nel terminale, vedi [Icone dell'albero](#icone-dellalbero).
 
 ## Language server
 

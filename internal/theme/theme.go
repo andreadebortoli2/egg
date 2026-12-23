@@ -139,6 +139,15 @@ func SGR(fg, bg RGB, bold bool) string {
 	return fmt.Sprintf("\x1b[0;%s38;2;%d;%d;%d;48;2;%d;%d;%dm", b, fr, fg_, fb, br, bg_, bb)
 }
 
+// Muted è come SGR, ma avvicina il testo allo sfondo: resta leggibile e si
+// nota meno del resto.
+func Muted(fg, bg RGB) string {
+	mix := func(a, b uint8) int { return (int(a)*55 + int(b)*45) / 100 }
+	fr, fg_, fb := fg.split()
+	br, bg_, bb := bg.split()
+	return fmt.Sprintf("\x1b[0;38;2;%d;%d;%d;48;2;%d;%d;%dm", mix(fr, br), mix(fg_, bg_), mix(fb, bb), br, bg_, bb)
+}
+
 // Clean toglie sequenze di escape e caratteri di controllo da un testo esterno.
 func Clean(s string) string {
 	s = ansi.Strip(s)

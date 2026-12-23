@@ -66,6 +66,10 @@ type (
 		gen  int
 		dirs map[string][]tree.Entry
 	}
+	ignoredMsg struct {
+		gen  int
+		list map[string]bool
+	}
 	repoMsg struct {
 		gen  int
 		repo *git.Repo
@@ -137,6 +141,23 @@ func (m *Model) loadState() tea.Cmd {
 func (m *Model) loadTree() tea.Cmd {
 	gen, root, dirs := m.gen, m.root, m.tree.Expanded()
 	return func() tea.Msg { return treeMsg{gen, tree.Load(root, dirs)} }
+}
+
+// loadIgnored cerca quali voci dell'albero sono ignorate da git.
+func (m *Model) loadIgnored(dirs map[string][]tree.Entry) tea.Cmd {
+	if m.repo == nil {
+		return nil
+	}
+	gen, root := m.gen, m.root
+	return func() tea.Msg {
+		list, err := tree.Ignored(root, dirs, func(paths []string) (map[string]bool, error) {
+			return git.Ignored(root, paths)
+		})
+		if err != nil {
+			return nil // l'albero resta com'era
+		}
+		return ignoredMsg{gen, list}
+	}
 }
 
 func (m *Model) findRepo() tea.Cmd {

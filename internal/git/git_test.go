@@ -286,3 +286,26 @@ func TestPullDaAltroBranch(t *testing.T) {
 		}
 	}
 }
+
+func TestIgnorati(t *testing.T) {
+	r, _ := newRepo(t)
+	dir := r.Root
+	write(t, dir, ".gitignore", "*.log\n.env\ncache/\n")
+	write(t, dir, "tenuto.log", "x")
+	sh(t, dir, "add", "-f", "tenuto.log")
+	write(t, dir, "è uno.log", "x")
+	write(t, dir, "cache/a", "x")
+	got, err := Ignored(r.Root, []string{".gitignore", ".env", "tenuto.log", "è uno.log", "cache", "cache/a"})
+	must(t, err)
+	for p, want := range map[string]bool{".gitignore": false, ".env": true, "tenuto.log": false, "è uno.log": true, "cache": true, "cache/a": true} {
+		if got[p] != want {
+			t.Error(p, got[p])
+		}
+	}
+	if got, err := Ignored(r.Root, []string{".gitignore"}); err != nil || len(got) != 0 {
+		t.Error(got, err)
+	}
+	if _, err := Ignored(t.TempDir(), []string{"a"}); err == nil {
+		t.Error("fuori da una repo manca l'errore")
+	}
+}

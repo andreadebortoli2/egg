@@ -20,7 +20,8 @@ var ErrMissing = lang.Error("ripgrep non trovato: installalo con «scoop install
 // MaxResults limita i risultati della ricerca nel testo.
 const MaxResults = 1000
 
-// Files elenca i file della cartella, rispettando .gitignore.
+// Files elenca i file della cartella. In fondo ci sono quelli ignorati da git,
+// come .env, ma non il contenuto delle cartelle ignorate (node_modules…).
 func Files(ctx context.Context, dir string) ([]string, error) {
 	cmd := exec.CommandContext(ctx, "rg", "--no-config", "--files", "--hidden", "--null", "--glob", "!.git", "--sort", "path")
 	cmd.Dir = dir
@@ -32,13 +33,44 @@ func Files(ctx context.Context, dir string) ([]string, error) {
 		if msg := stderr(err); msg != "" {
 			return nil, errors.New(msg)
 		}
-		return nil, ctx.Err() // codice 1: nessun file
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		// codice 1: nessun file
 	}
-	list := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
-	for i := range list {
-		list[i] = filepath.ToSlash(list[i])
+	var list []string
+	seen := map[string]bool{}
+	for p := range strings.SplitSeq(string(out), "\x00") {
+		if p != "" {
+			p = filepath.ToSlash(p)
+			seen[p] = true
+			list = append(list, p)
+		}
 	}
-	return list, nil
+	for _, p := range ignored(ctx, dir) {
+		if !seen[p] {
+			list = append(list, p)
+		}
+	}
+	return list, ctx.Err()
+}
+
+// ignored elenca i file ignorati da git uno per uno. Senza git, o fuori da una
+// repo, non ce ne sono.
+func ignored(ctx context.Context, dir string) []string {
+	cmd := exec.CommandContext(ctx, "git", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	var list []string
+	for p := range strings.SplitSeq(string(out), "\x00") {
+		if p != "" && !strings.HasSuffix(p, "/") { // le cartelle finiscono con /
+			list = append(list, p)
+		}
+	}
+	return list
 }
 
 func stderr(err error) string {

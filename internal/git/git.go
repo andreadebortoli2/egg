@@ -170,6 +170,27 @@ func parseStatus(out string) Status {
 	return s
 }
 
+// Ignored dice quali percorsi, relativi a dir e con /, sono ignorati. Un file
+// ignorato ma già nella repo non conta.
+func Ignored(dir string, paths []string) (map[string]bool, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := run(ctx, dir, strings.Join(paths, "\x00")+"\x00", "check-ignore", "-z", "--stdin")
+	if err != nil && out == "" && err.Error() != "exit status 1" { // 1: nessuno è ignorato
+		return nil, err
+	}
+	list := map[string]bool{}
+	for p := range strings.SplitSeq(out, "\x00") {
+		if p != "" {
+			list[p] = true
+		}
+	}
+	return list, nil
+}
+
 // LineKind è il tipo di una riga del diff.
 type LineKind byte
 
