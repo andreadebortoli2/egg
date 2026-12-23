@@ -1,0 +1,25 @@
+{
+    "version": "0.1.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/andreadebortoli2/egg/releases/download/v0.1.0/egg_0.1.0_windows_amd64.zip",
+            "bin": [
+                "egg.exe"
+            ],
+            "hash": "e93dfd0f50f33cbb61e7c232f7230c5854a0980f15ec2ae0275fb7804f4f9430"
+        },
+        "arm64": {
+            "url": "https://github.com/andreadebortoli2/egg/releases/download/v0.1.0/egg_0.1.0_windows_arm64.zip",
+            "bin": [
+                "egg.exe"
+            ],
+            "hash": "4570fce59a549c32a0a596712f15df2277f931644ea31db31e857c1878c7d3ab"
+        }
+    },
+    "homepage": "https://github.com/andreadebortoli2/egg",
+    "license": "MIT",
+    "description": "Editor da terminale per lavorare sulle repository git",
+    "depends": [
+        "ripgrep"
+    ]
+}
