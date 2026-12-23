@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
 // Position è una posizione del protocollo: Character è in unità UTF-16, o in
@@ -181,7 +183,7 @@ func parseWorkspaceEdit(raw json.RawMessage) (map[string][]TextEdit, error) {
 	add := func(uri string, edits []TextEdit) error {
 		p := URIToPath(uri)
 		if p == "" {
-			return errors.New("modifica fuori dai file: " + uri)
+			return errors.New(lang.T("modifica fuori dai file: ") + uri)
 		}
 		if len(edits) > 0 {
 			out[p] = append(out[p], edits...)
@@ -191,7 +193,7 @@ func parseWorkspaceEdit(raw json.RawMessage) (map[string][]TextEdit, error) {
 	if len(w.DocumentChanges) > 0 {
 		for _, c := range w.DocumentChanges {
 			if c.Kind != "" {
-				return nil, errors.New("richiede di creare, spostare o eliminare file")
+				return nil, lang.Error("richiede di creare, spostare o eliminare file")
 			}
 			if err := add(c.TextDocument.URI, c.Edits); err != nil {
 				return nil, err

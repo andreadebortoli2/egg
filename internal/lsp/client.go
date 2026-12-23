@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
 const maxMessage = 128 << 20
@@ -105,7 +107,7 @@ func (c *Client) run() {
 		return
 	}
 	if err == nil {
-		err = errors.New("si è chiuso")
+		err = lang.Error("si è chiuso")
 	}
 	if i := strings.LastIndexByte(tail, '\n'); tail != "" {
 		err = fmt.Errorf("%w: %s", err, tail[i+1:])
@@ -171,7 +173,7 @@ func (c *Client) read(r *bufio.Reader) error {
 			}
 			if k, v, ok := strings.Cut(line, ":"); ok && strings.EqualFold(k, "Content-Length") {
 				if size, err = strconv.Atoi(strings.TrimSpace(v)); err != nil || size < 0 || size > maxMessage {
-					return fmt.Errorf("messaggio non valido: %s", line)
+					return fmt.Errorf(lang.T("messaggio non valido: %s"), line)
 				}
 			}
 		}
@@ -346,10 +348,10 @@ func (c *Client) initialize() error {
 	select {
 	case m, ok = <-ch:
 	case <-time.After(60 * time.Second):
-		return errors.New("non risponde")
+		return lang.Error("non risponde")
 	}
 	if !ok {
-		return errors.New("non si è avviato")
+		return lang.Error("non si è avviato")
 	}
 	if m.Error != nil {
 		return errors.New(m.Error.Message)
@@ -494,7 +496,7 @@ func (k *Call) wait(ctx context.Context) (json.RawMessage, error) {
 	select {
 	case m, ok := <-k.ch:
 		if !ok {
-			return nil, errors.New(k.c.server.Name + " si è chiuso")
+			return nil, errors.New(k.c.server.Name + lang.T(" si è chiuso"))
 		}
 		if m.Error != nil {
 			return nil, errors.New(m.Error.Message)

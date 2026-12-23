@@ -5,6 +5,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
@@ -65,10 +66,10 @@ func (m *Model) helpView() []string {
 			if i > 0 {
 				out = append(out, theme.Fit("", w))
 			}
-			out = append(out, theme.SGR(theme.Accent, bg, true)+theme.Fit(g.title, w))
+			out = append(out, theme.SGR(theme.Accent, bg, true)+theme.Fit(lang.T(g.title), w))
 			for _, r := range g.rows {
-				key := theme.Fit(r[0], min(17, w))
-				out = append(out, theme.SGR(theme.Teal, bg, false)+key+theme.SGR(theme.Fg, bg, false)+theme.Fit(r[1], w-ansi.StringWidth(key)))
+				key := theme.Fit(lang.T(r[0]), min(17, w))
+				out = append(out, theme.SGR(theme.Teal, bg, false)+key+theme.SGR(theme.Fg, bg, false)+theme.Fit(lang.T(r[1]), w-ansi.StringWidth(key)))
 			}
 		}
 		return out
@@ -91,9 +92,9 @@ func (m *Model) helpView() []string {
 		rows = column(append(append([]helpGroup{}, helpCols[0]...), helpCols[1]...), inner)
 	}
 	if room := max(1, m.h-boxY-4); len(rows) > room {
-		rows = append(rows[:room-1], theme.SGR(theme.Dim, bg, false)+theme.Fit("… il resto è in ctrl+p >", inner))
+		rows = append(rows[:room-1], theme.SGR(theme.Dim, bg, false)+theme.Fit(lang.T("… il resto è in ctrl+p >"), inner))
 	}
-	title := "─ Comandi base "
+	title := lang.T("─ Comandi base ")
 	out := []string{frame + "╭" + theme.Fit(title, min(w-2, ansi.StringWidth(title))) + strings.Repeat("─", max(0, w-2-ansi.StringWidth(title))) + "╮"}
 	for _, r := range rows {
 		out = append(out, frame+"│ "+theme.SGR(theme.Fg, bg, false)+r+frame+" │")

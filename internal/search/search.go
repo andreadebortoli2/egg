@@ -11,9 +11,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
-var ErrMissing = errors.New("ripgrep non trovato: installalo con «scoop install ripgrep»")
+var ErrMissing = lang.Error("ripgrep non trovato: installalo con «scoop install ripgrep»")
 
 // MaxResults limita i risultati della ricerca nel testo.
 const MaxResults = 1000

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
 type Commit struct {
@@ -66,7 +68,7 @@ func (r *Repo) Show(hash string) (Detail, error) {
 	}
 	p := strings.SplitN(out, "\x00", 7)
 	if len(p) != 7 {
-		return Detail{}, errors.New("commit non leggibile: " + hash)
+		return Detail{}, errors.New(lang.T("commit non leggibile: ") + hash)
 	}
 	return Detail{Commit{p[0], p[1], p[2], p[4], unix(p[3])}, strings.TrimSpace(p[5]), parseDiffs(strings.TrimLeft(p[6], "\n"), true)}, nil
 }
@@ -104,11 +106,11 @@ func (r *Repo) Discard(f File, remove func(path string) error) error {
 	}
 	switch {
 	case now.Path == "":
-		return errors.New(f.Path + " non ha più modifiche")
+		return errors.New(f.Path + lang.T(" non ha più modifiche"))
 	case now.Index == 'U':
-		return errors.New(f.Path + " è in conflitto: scegli cosa tenere, poi stage e commit")
+		return errors.New(f.Path + lang.T(" è in conflitto: scegli cosa tenere, poi stage e commit"))
 	case now.New() != f.New() || now.Orig != f.Orig:
-		return errors.New(f.Path + " è cambiato nel frattempo: riprova")
+		return errors.New(f.Path + lang.T(" è cambiato nel frattempo: riprova"))
 	}
 	if !now.New() {
 		return r.restore(now.Path)
@@ -164,10 +166,10 @@ func (r *Repo) StashPush(msg string) (string, error) {
 		return "", err
 	}
 	if len(s.Files) == 0 {
-		return "", errors.New("non ci sono modifiche da mettere da parte")
+		return "", lang.Error("non ci sono modifiche da mettere da parte")
 	}
 	if !r.hasHead() {
-		return "", errors.New("serve almeno un commit")
+		return "", lang.Error("serve almeno un commit")
 	}
 	args := []string{"stash", "push", "--include-untracked"}
 	if msg != "" {
@@ -181,7 +183,7 @@ func (r *Repo) StashPush(msg string) (string, error) {
 func (r *Repo) StashPop(s Stash) (string, error) {
 	ref := "stash@{" + strconv.Itoa(s.index) + "}"
 	if now, err := r.git("rev-parse", ref); err != nil || strings.TrimSpace(now) != s.Hash {
-		return "", errors.New("l'elenco degli stash è cambiato: riprova")
+		return "", lang.Error("l'elenco degli stash è cambiato: riprova")
 	}
 	return r.remote("stash", "pop", ref)
 }

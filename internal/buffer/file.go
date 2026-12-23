@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
 // MaxEditable è la dimensione oltre la quale un file si apre in sola lettura.
@@ -34,13 +36,13 @@ type File struct {
 	Lines    []string
 	Format   Format
 	Stamp    Stamp
-	ReadOnly string // motivo della sola lettura, vuoto se modificabile
+	ReadOnly string // motivo della sola lettura, vuoto se modificabile; da tradurre
 }
 
 var (
-	ErrBinary   = errors.New("file binario")
-	ErrTooLarge = errors.New("file troppo grande")
-	ErrConflict = errors.New("il file è cambiato su disco")
+	ErrBinary   = lang.Error("file binario")
+	ErrTooLarge = lang.Error("file troppo grande")
+	ErrConflict = lang.Error("il file è cambiato su disco")
 )
 
 func Load(path string) (File, error) {
@@ -49,7 +51,7 @@ func Load(path string) (File, error) {
 		return File{}, err
 	}
 	if info.IsDir() {
-		return File{}, errors.New("è una cartella")
+		return File{}, lang.Error("è una cartella")
 	}
 	if info.Size() > maxOpen {
 		return File{}, ErrTooLarge
@@ -140,7 +142,7 @@ func Save(path string, lines []string, f Format, known Stamp, force bool) (Stamp
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
 		if mode&0o200 == 0 {
-			return Stamp{}, errors.New("il file è di sola lettura")
+			return Stamp{}, lang.Error("il file è di sola lettura")
 		}
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return Stamp{}, err

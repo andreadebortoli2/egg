@@ -12,7 +12,7 @@ builds:
 
 archives:
   - formats: [zip]
-    files: [LICENSE, README.md]
+    files: [LICENSE, README.md, README.en.md]
 
 checksum:
   name_template: checksums.txt

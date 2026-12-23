@@ -4,7 +4,6 @@ package shell
 import (
 	"encoding/base64"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
 // Pane è un pannello di Windows Terminal aperto da egg.
@@ -65,7 +66,7 @@ func open(dir string, where ...string) (*Pane, error) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return nil, errors.New("la shell non ha risposto")
+	return nil, lang.Error("la shell non ha risposto")
 }
 
 func paneArgs(dir, script string) []string {

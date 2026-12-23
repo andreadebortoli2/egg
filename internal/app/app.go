@@ -14,6 +14,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/diffview"
 	"github.com/andreadebortoli2/egg/internal/editor"
 	"github.com/andreadebortoli2/egg/internal/git"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/lsp"
 	"github.com/andreadebortoli2/egg/internal/palette"
 	"github.com/andreadebortoli2/egg/internal/search"
@@ -165,6 +166,7 @@ const (
 func New(root, file, stateFile string) *Model {
 	s, _ := workspace.Load(stateFile) // un errore lo segnala poi loadState
 	theme.Use(s.Theme)
+	lang.Use(s.Lang)
 	return &Model{root: root, openFile: file, stateFile: stateFile, noIcons: s.NoIcons, w: 80, h: 24,
 		showSidebar: true, focused: true, tree: tree.New(), diff: &diffview.View{}, focus: onSidebar}
 }
@@ -231,7 +233,7 @@ func (m *Model) openRepo(path string) tea.Cmd {
 		r, file := m.tabs(), m.stateFile
 		store := func() tea.Msg {
 			if _, err := workspace.Update(file, r); err != nil {
-				return failMsg("Stato non salvato: " + err.Error())
+				return failMsg(lang.T("Stato non salvato: ") + err.Error())
 			}
 			return nil
 		}
@@ -239,7 +241,7 @@ func (m *Model) openRepo(path string) tea.Cmd {
 		return tea.Sequence(store, func() tea.Msg {
 			info, err := os.Stat(path)
 			if err != nil || !info.IsDir() {
-				return failMsg("Cartella non trovata: " + path)
+				return failMsg(lang.T("Cartella non trovata: ") + path)
 			}
 			return enterMsg(path)
 		})
@@ -303,19 +305,19 @@ func (m *Model) save(d *doc, force bool) tea.Cmd {
 
 // askSave chiede cosa fare quando un file non si può salvare.
 func (m *Model) askSave(d *doc) {
-	reload := option{"r", "ricarica da disco", func() tea.Cmd { return m.reload(d) }}
+	reload := option{"r", lang.T("ricarica da disco"), func() tea.Cmd { return m.reload(d) }}
 	name := m.rel(d.path)
 	if d.conflict {
-		m.dialog = &dialog{"File cambiato su disco",
-			name + " è stato modificato o eliminato da un altro programma, e qui ci sono modifiche non salvate.",
-			[]option{reload, {"t", "tieni la mia versione", func() tea.Cmd {
+		m.dialog = &dialog{lang.T("File cambiato su disco"),
+			name + lang.T(" è stato modificato o eliminato da un altro programma, e qui ci sono modifiche non salvate."),
+			[]option{reload, {lang.Pick("t", "k"), lang.T("tieni la mia versione"), func() tea.Cmd {
 				d.conflict = false
 				return m.save(d, true)
 			}}}}
 		return
 	}
-	m.dialog = &dialog{"Salvataggio non riuscito", name + "\n" + d.saveErr,
-		[]option{{"p", "prova di nuovo", func() tea.Cmd { d.saveErr = ""; return m.save(d, false) }}, reload}}
+	m.dialog = &dialog{lang.T("Salvataggio non riuscito"), name + "\n" + d.saveErr,
+		[]option{{lang.Pick("p", "t"), lang.T("prova di nuovo"), func() tea.Cmd { d.saveErr = ""; return m.save(d, false) }}, reload}}
 }
 
 // reload rilegge il file scartando le modifiche locali.

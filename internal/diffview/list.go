@@ -5,6 +5,7 @@ import (
 	"path"
 
 	"github.com/andreadebortoli2/egg/internal/git"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
@@ -89,25 +90,25 @@ func (v *View) Sidebar(w, h int) []theme.Box {
 		for y := range fh {
 			i := v.files.top + y
 			if i >= len(v.Files) {
-				rows = append(rows, empty(i, " nessuna"))
+				rows = append(rows, empty(i, lang.T(" nessuna")))
 				continue
 			}
 			rows = append(rows, fileRow(v.Files[i], w, row(v.files, i, onFiles)))
 		}
-		out = append(out, theme.Box{Title: title(fmt.Sprintf("MODIFICHE %d", len(v.Files)), onFiles), Rows: rows, On: onFiles})
+		out = append(out, theme.Box{Title: title(fmt.Sprintf(lang.T("MODIFICHE %d"), len(v.Files)), onFiles), Rows: rows, On: onFiles})
 	}
 	if ch > 0 {
-		s := "COMMIT"
+		s := lang.T("COMMIT")
 		if v.History != "" {
-			s = "COMMIT DI " + theme.Clean(path.Base(v.History))
+			s = lang.T("COMMIT DI ") + theme.Clean(path.Base(v.History))
 		}
 		rows := make([]string, 0, ch)
 		for y := range ch {
 			i := v.commits.top + y
 			if i >= len(v.Commits) {
-				s := " nessuno"
+				s := lang.T(" nessuno")
 				if !v.Loaded {
-					s = " leggo…"
+					s = lang.T(" leggo…")
 				}
 				rows = append(rows, empty(i, s))
 				continue

@@ -5,6 +5,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
 // Permanent dice se l'eliminazione è definitiva.
@@ -40,10 +42,10 @@ func Remove(path string) error {
 		flags: fofNoConfirmation | fofAllowUndo | fofNoErrorUI | fofWantNukeWarn}
 	r, _, _ := shFileOperation.Call(uintptr(unsafe.Pointer(&op)))
 	if r != 0 {
-		return fmt.Errorf("impossibile spostare nel Cestino (codice %#x)", r)
+		return fmt.Errorf(lang.T("impossibile spostare nel Cestino (codice %#x)"), r)
 	}
 	if op.aborted != 0 {
-		return fmt.Errorf("eliminazione annullata")
+		return lang.Error("eliminazione annullata")
 	}
 	return nil
 }

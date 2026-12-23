@@ -16,6 +16,7 @@ import (
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/editor"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/lsp"
 	"github.com/andreadebortoli2/egg/internal/palette"
 	"github.com/andreadebortoli2/egg/internal/search"
@@ -178,7 +179,7 @@ func (m *Model) onLSP(msg lspEventMsg) tea.Cmd {
 				}
 			}
 			if e.Err == lsp.ErrMissing {
-				m.info(e.Server.Name + " non è installato: " + e.Server.Install)
+				m.info(e.Server.Name + lang.T(" non è installato: ") + e.Server.Install)
 			} else {
 				m.fail(e.Server.Name + ": " + e.Err.Error())
 			}
@@ -232,9 +233,9 @@ func (m *Model) request() (*doc, *lspDoc, buffer.Pos, string) {
 	if l == nil {
 		if m.lsp != nil {
 			if s, _ := lsp.For(d.path); s == nil {
-				m.fail("Nessun language server per questo tipo di file")
+				m.fail(lang.T("Nessun language server per questo tipo di file"))
 			} else {
-				m.fail(s.Name + " non è disponibile: " + s.Install)
+				m.fail(s.Name + lang.T(" non è disponibile: ") + s.Install)
 			}
 		}
 		return nil, nil, buffer.Pos{}, ""
@@ -356,7 +357,7 @@ func (m *Model) onCompletion(msg completionMsg) {
 	}
 	if msg.err != nil {
 		if msg.manual {
-			m.fail("Completamento: " + msg.err.Error())
+			m.fail(lang.T("Completamento: ") + msg.err.Error())
 		}
 		return
 	}
@@ -390,7 +391,7 @@ func (m *Model) onCompletion(msg completionMsg) {
 	m.comp = c
 	m.filterCompletion()
 	if m.comp == nil && msg.manual {
-		m.info("Nessun suggerimento")
+		m.info(lang.T("Nessun suggerimento"))
 	}
 }
 
@@ -587,9 +588,9 @@ func (m *Model) onHover(msg hoverMsg) {
 	switch {
 	case msg.seq != m.lspSeq || m.overlay != nil || m.dialog != nil || m.changes:
 	case msg.err != nil:
-		m.fail("Informazioni: " + msg.err.Error())
+		m.fail(lang.T("Informazioni: ") + msg.err.Error())
 	case msg.text == "":
-		m.info("Nessuna informazione qui")
+		m.info(lang.T("Nessuna informazione qui"))
 	default:
 		m.hover = plainMarkdown(msg.text)
 	}
@@ -662,7 +663,7 @@ func (m *Model) definition() tea.Cmd {
 
 // references elenca dove si usa il simbolo sotto il cursore.
 func (m *Model) references() tea.Cmd {
-	_, l, p, line := m.feature("trovare gli utilizzi", func(f lsp.Features) bool { return f.References })
+	_, l, p, line := m.feature(lang.T("trovare gli utilizzi"), func(f lsp.Features) bool { return f.References })
 	if l == nil {
 		return nil
 	}
@@ -676,10 +677,10 @@ func (m *Model) references() tea.Cmd {
 	}
 	name := line[wordStart(line, p.Col):end]
 	if name == "" {
-		m.info("Qui non c'è un simbolo")
+		m.info(lang.T("Qui non c'è un simbolo"))
 		return nil
 	}
-	m.info("Cerco gli utilizzi…")
+	m.info(lang.T("Cerco gli utilizzi…"))
 	return m.locate(slowTimeout, name, l.client, func() *lsp.Call { return l.client.References(l.path, p.Line, line, p.Col) })
 }
 
@@ -732,14 +733,14 @@ func (m *Model) onDefinition(msg definitionMsg) tea.Cmd {
 	}
 	switch len(msg.list) {
 	case 0:
-		what := map[bool]string{true: "Definizione", false: "Utilizzi"}[msg.uses == ""]
+		what := map[bool]string{true: lang.T("Definizione"), false: lang.T("Utilizzi")}[msg.uses == ""]
 		switch {
 		case msg.err != nil:
 			m.fail(what + ": " + msg.err.Error())
 		case msg.uses != "":
-			m.info("Nessun utilizzo di " + msg.uses)
+			m.info(lang.T("Nessun utilizzo di ") + msg.uses)
 		default:
-			m.info("Definizione non trovata")
+			m.info(lang.T("Definizione non trovata"))
 		}
 		return nil
 	case 1:
@@ -747,16 +748,16 @@ func (m *Model) onDefinition(msg definitionMsg) tea.Cmd {
 			return m.jumpTo(msg.list[0].jump)
 		}
 	}
-	title := "Definizioni"
+	title := lang.T("Definizioni")
 	if msg.uses != "" {
-		title = "Utilizzi di " + msg.uses
+		title = lang.T("Utilizzi di ") + msg.uses
 		slices.SortStableFunc(msg.list, func(a, b target) int {
 			return cmp.Or(strings.Compare(a.path, b.path), a.sel.Head.Line-b.sel.Head.Line, a.sel.Head.Col-b.sel.Head.Col)
 		})
 	}
 	m.message = ""
 	p := palette.New(title, "")
-	p.Hint, p.Note = "filtra", plural(len(msg.list), "punto", "punti")
+	p.Hint, p.Note = lang.T("filtra"), plural(len(msg.list), lang.T("punto"), lang.T("punti"))
 	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
 		if !ok {
 			return nil
@@ -788,7 +789,7 @@ func (m *Model) jumpTo(j jump) tea.Cmd {
 // jumpBack torna a dove si era prima dell'ultimo salto.
 func (m *Model) jumpBack() tea.Cmd {
 	if len(m.jumps) == 0 {
-		m.info("Nessuna posizione precedente")
+		m.info(lang.T("Nessuna posizione precedente"))
 		return nil
 	}
 	j := m.jumps[len(m.jumps)-1]
@@ -805,7 +806,7 @@ func (m *Model) nextProblem() {
 		}
 		return
 	}
-	m.info("Nessun problema")
+	m.info(lang.T("Nessun problema"))
 }
 
 // lspStatus è la parte della barra di stato sui problemi e sul server.

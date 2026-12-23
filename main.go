@@ -10,6 +10,7 @@ import (
 
 	"github.com/andreadebortoli2/egg/internal/app"
 	"github.com/andreadebortoli2/egg/internal/keymap"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/workspace"
 )
 
@@ -29,14 +30,22 @@ func main() {
 }
 
 func run(args []string) error {
+	state, err := workspace.File()
+	if err != nil {
+		return err
+	}
+	lang.Use(lang.System()) // finché non se ne sceglie una dalla palette
+	if s, err := workspace.Load(state); err == nil {
+		lang.Use(s.Lang)
+	}
 	if len(args) > 1 {
-		return fmt.Errorf("troppi argomenti\n\n%s", usage)
+		return fmt.Errorf(lang.T("troppi argomenti\n\n%s"), lang.T(usage))
 	}
 	path := "."
 	if len(args) == 1 {
 		switch args[0] {
 		case "-h", "--help":
-			fmt.Println(usage)
+			fmt.Println(lang.T(usage))
 			return nil
 		case "--version":
 			fmt.Println("egg", version)
@@ -59,10 +68,6 @@ func run(args []string) error {
 	if !info.IsDir() {
 		root, file = filepath.Dir(root), root
 	}
-	state, err := workspace.File()
-	if err != nil {
-		return err
-	}
 	m := app.New(root, file, state)
 	m.EnableLSP()
 	defer m.Close()
@@ -83,13 +88,13 @@ func (k keys) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		note := ""
 		if keymap.Lookup(msg.String()) != keymap.None {
-			note = "  ← scorciatoia di egg"
+			note = lang.T("  ← scorciatoia di egg")
 		}
-		k.lines = append(k.lines, fmt.Sprintf("%-18s testo=%q codice=%q base=%q%s", msg.String(), msg.Text, msg.Code, msg.BaseCode, note))
+		k.lines = append(k.lines, fmt.Sprintf(lang.T("%-18s testo=%q codice=%q base=%q%s"), msg.String(), msg.Text, msg.Code, msg.BaseCode, note))
 	case tea.PasteMsg:
-		k.lines = append(k.lines, fmt.Sprintf("incolla: %q", msg.Content))
+		k.lines = append(k.lines, fmt.Sprintf(lang.T("incolla: %q"), msg.Content))
 	case tea.KeyboardEnhancementsMsg:
-		k.lines = append(k.lines, "il terminale distingue tutti i modificatori")
+		k.lines = append(k.lines, lang.T("il terminale distingue tutti i modificatori"))
 	}
 	if len(k.lines) > 15 {
 		k.lines = k.lines[len(k.lines)-15:]
@@ -98,7 +103,7 @@ func (k keys) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (k keys) View() tea.View {
-	s := "Premi le scorciatoie da provare: ctrl+shift+l, ctrl+ò, ctrl+v, ctrl+shift+g. Esci con ctrl+q.\n\n"
+	s := lang.T("Premi le scorciatoie da provare: ctrl+shift+l, ctrl+ò, ctrl+v, ctrl+shift+g. Esci con ctrl+q.\n\n")
 	for _, l := range k.lines {
 		s += l + "\n"
 	}

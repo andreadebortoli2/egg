@@ -15,6 +15,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/editor"
 	"github.com/andreadebortoli2/egg/internal/git"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/tree"
 	"github.com/andreadebortoli2/egg/internal/workspace"
 )
@@ -249,7 +250,7 @@ func (m *Model) onPoll(msg pollMsg) tea.Cmd {
 				continue
 			}
 			m.removeDoc(d)
-			m.info("Chiuso " + m.rel(d.path) + ": non esiste più")
+			m.info(lang.T("Chiuso ") + m.rel(d.path) + lang.T(": non esiste più"))
 		case s.err != nil: // bloccato da un altro programma, si riprova
 		case d.dirty():
 			d.conflict = true
@@ -332,11 +333,11 @@ func (m *Model) colorize(d *doc) tea.Cmd {
 // runGit salva i file, esegue un'operazione e aggiorna tutto.
 func (m *Model) runGit(name string, f func(*git.Repo) (string, error), then func() tea.Cmd) tea.Cmd {
 	if m.repo == nil {
-		m.fail("Questa cartella non è una repository git")
+		m.fail(lang.T("Questa cartella non è una repository git"))
 		return nil
 	}
 	if m.busy != "" {
-		m.fail("Aspetta: " + m.busy + " in corso")
+		m.fail(lang.T("Aspetta: ") + m.busy + lang.T(" in corso"))
 		return nil
 	}
 	return m.flush(func() tea.Cmd {
@@ -354,15 +355,15 @@ func (m *Model) onGitDone(msg gitDoneMsg) tea.Cmd {
 	if msg.err != nil {
 		text := msg.err.Error()
 		if strings.Contains(text, "CONFLICT") {
-			text += "\n\nCi sono conflitti: apri i file con la U, scegli cosa tenere, poi stage e commit. Per rinunciare, git status nel terminale indica come annullare."
+			text += lang.T("\n\nCi sono conflitti: apri i file con la U, scegli cosa tenere, poi stage e commit. Per rinunciare, git status nel terminale indica come annullare.")
 			if strings.HasPrefix(msg.name, "Stash") {
-				text += " Lo stash resta nell'elenco."
+				text += lang.T(" Lo stash resta nell'elenco.")
 			}
 		}
-		m.dialog = &dialog{msg.name + " non riuscito", text, nil}
+		m.dialog = &dialog{msg.name + lang.T(" non riuscito"), text, nil}
 	} else {
 		lines := strings.Split(strings.TrimSpace(msg.out), "\n")
-		text := msg.name + " completato"
+		text := msg.name + lang.T(" completato")
 		if last := strings.TrimSpace(lines[len(lines)-1]); last != "" {
 			text += ": " + last
 		}
@@ -389,7 +390,7 @@ func copyText(s string) tea.Cmd {
 	}
 	return func() tea.Msg {
 		if err := clipboard.WriteAll(s); err != nil {
-			return failMsg("Copia non riuscita: " + err.Error())
+			return failMsg(lang.T("Copia non riuscita: ") + err.Error())
 		}
 		return nil
 	}

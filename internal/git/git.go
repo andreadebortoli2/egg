@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
 // Repo è una repository; Root è la cartella principale del working tree.
@@ -38,7 +40,7 @@ func run(ctx context.Context, dir, stdin string, args ...string) (string, error)
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		return out.String(), errors.New("git: tempo scaduto")
+		return out.String(), lang.Error("git: tempo scaduto")
 	}
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
@@ -71,7 +73,7 @@ func (r *Repo) remote(args ...string) (string, error) {
 	out, err := cmd.CombinedOutput()
 	text := strings.TrimSpace(string(out))
 	if ctx.Err() != nil {
-		return text, errors.New("git: tempo scaduto")
+		return text, lang.Error("git: tempo scaduto")
 	}
 	var ee *exec.ExitError
 	if errors.As(err, &ee) && text != "" {
@@ -232,7 +234,7 @@ func parseDiffs(out string, heads bool) Diff {
 	var o, n, oldLeft, newLeft int
 	for line := range strings.SplitSeq(strings.TrimSuffix(out, "\n"), "\n") {
 		if len(d.Lines) >= maxDiffLines {
-			d.Lines = append(d.Lines, DiffLine{Kind: Note, Text: "diff troncato"})
+			d.Lines = append(d.Lines, DiffLine{Kind: Note, Text: lang.T("diff troncato")})
 			break
 		}
 		line = strings.TrimSuffix(line, "\r")
@@ -244,7 +246,7 @@ func parseDiffs(out string, heads bool) Diff {
 				o, oldLeft, n, newLeft = parseHunk(line)
 				d.Lines = append(d.Lines, DiffLine{Kind: Hunk, Text: line})
 			case strings.HasPrefix(line, "Binary files"):
-				d.Lines = append(d.Lines, DiffLine{Kind: Note, Text: "File binario modificato"})
+				d.Lines = append(d.Lines, DiffLine{Kind: Note, Text: lang.T("File binario modificato")})
 			case strings.HasPrefix(line, "rename "), strings.HasPrefix(line, "new file"),
 				strings.HasPrefix(line, "deleted file"), strings.HasPrefix(line, "old mode"),
 				strings.HasPrefix(line, "new mode"), strings.HasPrefix(line, `\ `):
@@ -363,7 +365,7 @@ func (r *Repo) DefaultRemote() (string, error) {
 	}
 	names := strings.Fields(out)
 	if len(names) == 0 {
-		return "", errors.New("nessun remote configurato")
+		return "", lang.Error("nessun remote configurato")
 	}
 	if slices.Contains(names, "origin") {
 		return "origin", nil
@@ -375,7 +377,7 @@ func (r *Repo) DefaultRemote() (string, error) {
 // l'utente non ha configurato come unire branch divergenti fa un merge.
 func (r *Repo) PullFrom(branch string) (string, error) {
 	if _, err := r.git("check-ref-format", "--branch", branch); err != nil {
-		return "", errors.New("nome di branch non valido: " + branch)
+		return "", errors.New(lang.T("nome di branch non valido: ") + branch)
 	}
 	remote, err := r.DefaultRemote()
 	if err != nil {

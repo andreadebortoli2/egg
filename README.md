@@ -1,5 +1,7 @@
 # egg
 
+**Italiano** · [English](README.en.md)
+
 Editor da terminale per lavorare sulle repository git, per Windows.
 
 ## Installazione
@@ -63,6 +65,10 @@ egg
 ```
 
 `f10` mostra i comandi, `ctrl+q` esce.
+
+## Lingua
+
+egg parte in italiano se Windows è in italiano, altrimenti in inglese. Per cambiarla: `ctrl+p`, scrivi `>lingua` e scegli. egg ricorda la scelta.
 
 ## Aggiornamento
 
@@ -154,6 +160,7 @@ Go e JSON funzionano senza installare nulla.
 egg              apre la cartella corrente
 egg <percorso>   apre una cartella o un file
 egg --keys       mostra i tasti ricevuti dal terminale
+egg --version    mostra la versione
 ```
 
 Senza file aperti, al posto dell'editor c'è un uovo con i comandi principali intorno.
@@ -266,7 +273,9 @@ go test ./...
 
 `EGG_TEST_LSP=1` prova anche i language server installati, `EGG_TEST_WT=1` apre e chiude una finestra di Windows Terminal.
 
-Lo stato (repo recenti e tab) è in `%APPDATA%\egg\state.json`.
+I testi si scrivono nel codice in italiano dentro `lang.T("…")`; l'inglese va in `internal/lang/en.go` e un test segnala quelli mancanti.
+
+Lo stato (repo recenti, tab, tema e lingua) è in `%APPDATA%\egg\state.json`.
 
 ## Pubblicare una versione
 

@@ -11,6 +11,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/git"
 	"github.com/andreadebortoli2/egg/internal/keymap"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/palette"
 	"github.com/andreadebortoli2/egg/internal/workspace"
 )
@@ -65,7 +66,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	case reloadedMsg:
 		if msg.err != nil {
 			m.removeDoc(msg.d)
-			m.fail("Chiuso " + m.rel(msg.d.path) + ": " + msg.err.Error())
+			m.fail(lang.T("Chiuso ") + m.rel(msg.d.path) + ": " + msg.err.Error())
 			return nil
 		}
 		m.setFile(msg.d, msg.file)
@@ -141,7 +142,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	case paneMsg:
 		m.paneBusy, m.pane = false, msg.pane
 		if msg.err != nil {
-			m.fail("Terminale: " + msg.err.Error())
+			m.fail(lang.T("Terminale: ") + msg.err.Error())
 		}
 	case lspEventMsg:
 		return m.onLSP(msg)
@@ -193,7 +194,7 @@ func (m *Model) onState(msg stateMsg) tea.Cmd {
 	}
 	m.state = msg.state
 	if msg.err != nil {
-		m.fail("Elenco delle repo non leggibile: " + msg.err.Error())
+		m.fail(lang.T("Elenco delle repo non leggibile: ") + msg.err.Error())
 	}
 	want := -1
 	for i, t := range msg.tabs {
@@ -218,7 +219,7 @@ func (m *Model) onState(msg stateMsg) tea.Cmd {
 	r.Active = max(0, want)
 	cmds := []tea.Cmd{func() tea.Msg {
 		if _, err := workspace.Update(file, r); err != nil {
-			return failMsg("Stato non salvato: " + err.Error())
+			return failMsg(lang.T("Stato non salvato: ") + err.Error())
 		}
 		return nil
 	}}
@@ -237,7 +238,7 @@ func (m *Model) onLoaded(msg loadedMsg) tea.Cmd {
 	if msg.err != nil {
 		text := ": " + msg.err.Error()
 		if errors.Is(msg.err, fs.ErrNotExist) {
-			text = " non esiste più"
+			text = lang.T(" non esiste più")
 		}
 		m.fail(m.rel(msg.path) + text)
 		return nil
@@ -353,7 +354,7 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	if d := m.doc(); d != nil {
 		v := d.ed.Buf.Version()
 		if _, blocked := d.ed.Key(k); blocked {
-			m.fail("Sola lettura: " + d.ed.ReadOnly)
+			m.fail(lang.T("Sola lettura: ") + lang.T(d.ed.ReadOnly))
 		}
 		return m.afterTyping(k, v)
 	}
@@ -424,7 +425,7 @@ func (m *Model) paste(s string) tea.Cmd {
 		m.findChanged()
 	case m.changes || m.focus != onEditor || m.doc() == nil:
 	case m.doc().ed.ReadOnly != "":
-		m.fail("Sola lettura: " + m.doc().ed.ReadOnly)
+		m.fail(lang.T("Sola lettura: ") + lang.T(m.doc().ed.ReadOnly))
 	default:
 		m.doc().ed.Buf.Paste(s)
 		m.doc().ed.Reveal()
@@ -484,7 +485,7 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 	}
 	if a == keymap.Find && m.changes {
 		if !m.diff.Enter() {
-			m.info("Niente in cui cercare")
+			m.info(lang.T("Niente in cui cercare"))
 			return nil
 		}
 		m.finding, m.findDiff = true, true
@@ -546,15 +547,15 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		return copyText(b.Copy())
 	case keymap.AddNext:
 		if !b.AddNext() {
-			m.info("Nessun'altra ripetizione")
+			m.info(lang.T("Nessun'altra ripetizione"))
 		}
 	case keymap.SelectMatches:
 		if n := b.SelectAllMatches(); n > 0 {
-			m.info(plural(n, "ripetizione selezionata", "ripetizioni selezionate"))
+			m.info(plural(n, lang.T("ripetizione selezionata"), lang.T("ripetizioni selezionate")))
 		}
 	case keymap.Cut, keymap.Paste, keymap.Undo, keymap.Redo, keymap.MoveUp, keymap.MoveDown, keymap.CopyDown, keymap.Comment, keymap.Uncomment:
 		if d.ed.ReadOnly != "" {
-			m.fail("Sola lettura: " + d.ed.ReadOnly)
+			m.fail(lang.T("Sola lettura: ") + lang.T(d.ed.ReadOnly))
 			return nil
 		}
 		switch a {
@@ -708,7 +709,7 @@ func (m *Model) gitPath(f git.File) string {
 func (m *Model) openOriginal() tea.Cmd {
 	path, line, ok := m.diff.Target()
 	if !ok || m.repo == nil {
-		m.fail("Nessun file da aprire")
+		m.fail(lang.T("Nessun file da aprire"))
 		return nil
 	}
 	p := buffer.Pos{Line: line}
@@ -741,11 +742,11 @@ func (m *Model) diffKey(name string) tea.Cmd {
 		m.diff.Scroll(0, 8)
 	case "n":
 		if !m.diff.NextChange(false) {
-			m.info("Nessun'altra modifica sotto")
+			m.info(lang.T("Nessun'altra modifica sotto"))
 		}
 	case "p":
 		if !m.diff.NextChange(true) {
-			m.info("Nessun'altra modifica sopra")
+			m.info(lang.T("Nessun'altra modifica sopra"))
 		}
 	case "e":
 		return m.openOriginal()

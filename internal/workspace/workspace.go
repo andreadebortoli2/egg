@@ -33,6 +33,7 @@ type Repo struct {
 
 type State struct {
 	Theme   string `json:"theme,omitempty"`
+	Lang    string `json:"lang,omitempty"` // vuota finché non si sceglie
 	NoIcons bool   `json:"noIcons,omitempty"`
 	Repos   []Repo `json:"repos"` // dalla più recente
 }
@@ -115,6 +116,12 @@ func Update(file string, r Repo) (State, error) {
 // SetTheme ricorda il tema scelto.
 func SetTheme(file, name string) error {
 	_, err := edit(file, func(s *State) { s.Theme = name })
+	return err
+}
+
+// SetLang ricorda la lingua scelta.
+func SetLang(file, code string) error {
+	_, err := edit(file, func(s *State) { s.Lang = code })
 	return err
 }
 

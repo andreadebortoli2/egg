@@ -2,11 +2,12 @@ package lsp
 
 import (
 	"context"
-	"errors"
 	"time"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
-var ErrMissing = errors.New("non installato")
+var ErrMissing = lang.Error("non installato")
 
 // Event è una notizia da un server: pronto, terminato o nuovi problemi.
 type Event struct {
@@ -187,7 +188,7 @@ func (k *Call) Item(ctx context.Context) (CompletionItem, error) {
 	}
 	items, _ := parseCompletion([]byte("[" + string(raw) + "]"))
 	if len(items) == 0 {
-		return CompletionItem{}, errors.New("risposta vuota")
+		return CompletionItem{}, lang.Error("risposta vuota")
 	}
 	return items[0], nil
 }

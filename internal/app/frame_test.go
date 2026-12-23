@@ -8,6 +8,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
+	"github.com/andreadebortoli2/egg/internal/workspace"
 )
 
 // find dice dove si vede un testo sullo schermo.
@@ -105,4 +108,39 @@ func TestTabCheScorrono(t *testing.T) {
 			t.Fatal(i, h.m.active)
 		}
 	}
+}
+
+func TestCambiaLingua(t *testing.T) {
+	defer lang.Use(lang.Italian)
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "a.txt"), "x")
+	h := start(t, dir, "")
+	h.see("f10 aiuto")
+	for _, code := range []string{lang.English, lang.Italian} { // si trova per prima in ogni lingua
+		lang.Use(code)
+		for _, q := range []string{">language", ">lingua"} {
+			h.run(h.m.openPalette(q))
+			if it, ok := h.m.overlay.Selected(); !ok || !strings.HasPrefix(it.Label, "Language / Lingua") {
+				t.Fatal(code, q, it.Label)
+			}
+			h.keys("esc")
+		}
+	}
+	h.run(h.m.pickLang())
+	h.see("Italiano")
+	h.see("● attuale")
+	h.keys("down")
+	h.keys("enter")
+	h.see("f10 help")
+	h.see("Language: English")
+	h.see("open another repo")
+	if s, err := workspace.Load(h.m.stateFile); err != nil || s.Lang != lang.English {
+		t.Fatal(s.Lang, err)
+	}
+	h.keys("f10")
+	h.see("Basic commands")
+	h.see("file tree")
+	h.keys("esc")
+	h.m.askDelete("a.txt")
+	h.see("[d] delete")
 }

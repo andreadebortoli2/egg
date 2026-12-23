@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
 var prettierExt = []string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".css", ".scss", ".less",
@@ -33,7 +35,7 @@ func Source(root, path, text, indent string) (out, tool string, err error) {
 	case ext == ".php" && !blade:
 		pint := findUp(root, path, "vendor/laravel/pint/builds/pint")
 		if pint == "" {
-			return "", "", errors.New("per PHP serve Pint nel progetto: composer require laravel/pint --dev")
+			return "", "", lang.Error("per PHP serve Pint nel progetto: composer require laravel/pint --dev")
 		}
 		out, err = pintFile(root, pint, text)
 		return out, "Pint", err
@@ -47,7 +49,7 @@ func Source(root, path, text, indent string) (out, tool string, err error) {
 				return out, t.name, err
 			}
 		}
-		return "", "", errors.New("per Python serve ruff o black")
+		return "", "", lang.Error("per Python serve ruff o black")
 	case blade || slices.Contains(prettierExt, ext):
 		args := []string{"--stdin-filepath", path}
 		for _, js := range []string{"node_modules/prettier/bin/prettier.cjs", "node_modules/prettier/bin-prettier.js"} {
@@ -67,9 +69,9 @@ func Source(root, path, text, indent string) (out, tool string, err error) {
 			}
 			return b.String() + "\n", "JSON", nil
 		}
-		return "", "", errors.New("per questo file serve Prettier: npm install --save-dev prettier")
+		return "", "", lang.Error("per questo file serve Prettier: npm install --save-dev prettier")
 	}
-	return "", "", fmt.Errorf("nessun formatter per i file %s", filepath.Base(path))
+	return "", "", fmt.Errorf(lang.T("nessun formatter per i file %s"), filepath.Base(path))
 }
 
 // findUp cerca rel nella cartella di path e in quelle superiori fino a root.
@@ -131,7 +133,7 @@ func run(dir, stdin, exe string, args ...string) (string, error) {
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		return "", errors.New("tempo scaduto")
+		return "", lang.Error("tempo scaduto")
 	}
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {

@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
@@ -172,6 +173,8 @@ func quarter(c [4]rgb) cell {
 
 type command struct{ key, text string }
 
+func (c command) tr() command { return command{lang.T(c.key), lang.T(c.text)} }
+
 var (
 	left = []command{{"ctrl+p", "cerca un file"}, {"ctrl+p %", "cerca testo"},
 		{"ctrl+o", "apri un'altra repo"}, {"ctrl+n", "nuovo file"}}
@@ -200,14 +203,16 @@ func line(n int) string { return strings.Repeat("─", max(0, n)) }
 var cache struct {
 	w, h  int
 	theme string
+	lang  string
 	lines []string
 }
 
 // View disegna la schermata in w colonne e h righe. Va chiamata solo da dove
 // si disegna: ricorda l'ultimo risultato.
 func View(w, h int) []string {
-	if cache.lines == nil || cache.w != w || cache.h != h || cache.theme != theme.Name() {
-		cache.w, cache.h, cache.theme, cache.lines = w, h, theme.Name(), draw(w, h).lines()
+	if cache.lines == nil || cache.w != w || cache.h != h || cache.theme != theme.Name() || cache.lang != lang.Code() {
+		cache.w, cache.h, cache.theme, cache.lang = w, h, theme.Name(), lang.Code()
+		cache.lines = draw(w, h).lines()
 	}
 	return append([]string(nil), cache.lines...)
 }
@@ -298,14 +303,14 @@ func draw(w, h int) *canvas {
 		for b < w-1 && in(b+1, y) {
 			b++
 		}
-		l := left[i]
+		l := left[i].tr()
 		x := max(2, int(cx-r*.86)-22)
 		c.put(x, y, l.key, accent, true)
 		c.put(x, y+1, l.text, fg, false)
 		from := x + len([]rune(l.key)) + 1
 		c.put(from, y, line(a-from-1)+"╴", soft, false)
 
-		l = right[i]
+		l = right[i].tr()
 		x = min(w-2-max(len([]rune(l.key)), len([]rune(l.text))), int(cx+r*.86)+4)
 		c.put(x, y, l.key, accent, true)
 		c.put(x, y+1, l.text, fg, false)
@@ -322,6 +327,7 @@ func (c *canvas) commands(y int, fg, accent rgb) {
 			return
 		}
 		for j, l := range col {
+			l = l.tr()
 			c.put(x+i*31, y+j, l.key, accent, true)
 			c.put(x+i*31+10, y+j, l.text, fg, false)
 		}

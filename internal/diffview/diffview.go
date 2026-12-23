@@ -9,6 +9,7 @@ import (
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/git"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
@@ -136,7 +137,7 @@ func (v *View) wrap(w int) {
 	before := len(v.lines)
 	v.width = w
 	c := v.detail
-	head := []git.DiffLine{{Kind: git.Note, Text: c.Author + " · " + c.Date.Format("02/01/2006 15:04") + " · " + c.Hash}, {Kind: git.Text}}
+	head := []git.DiffLine{{Kind: git.Note, Text: c.Author + " · " + c.Date.Format(lang.T("02/01/2006 15:04")) + " · " + c.Hash}, {Kind: git.Text}}
 	for _, l := range strings.Split(c.Message, "\n") {
 		for _, part := range strings.Split(ansi.Wrap(theme.Clean(l), max(10, w-2), ""), "\n") {
 			head = append(head, git.DiffLine{Kind: git.Text, Text: part})
@@ -163,11 +164,11 @@ func (v *View) Title() string {
 		if c, ok := v.Commit(); ok {
 			return fmt.Sprintf("%s  +%d -%d", c.Short, v.diff.Added, v.diff.Removed)
 		}
-		return "Nessun commit"
+		return lang.T("Nessun commit")
 	}
 	f, ok := v.Selected()
 	if !ok {
-		return "Nessuna modifica"
+		return lang.T("Nessuna modifica")
 	}
 	name := f.Path
 	if f.Orig != "" {

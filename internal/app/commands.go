@@ -18,6 +18,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/format"
 	"github.com/andreadebortoli2/egg/internal/git"
 	"github.com/andreadebortoli2/egg/internal/keymap"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/palette"
 	"github.com/andreadebortoli2/egg/internal/search"
 	"github.com/andreadebortoli2/egg/internal/shell"
@@ -61,57 +62,58 @@ type command struct {
 func (m *Model) commands() []command {
 	act := func(a keymap.Action) func() tea.Cmd { return func() tea.Cmd { return m.do(a) } }
 	return []command{
-		{"Apri cartella o repository", "ctrl+o", act(keymap.OpenRepo), false},
-		{"Apri o chiudi terminale nella repo", "ctrl+ò", act(keymap.Terminal), false},
-		{"Cerca testo nella repo", "ctrl+p %", func() tea.Cmd { return m.openPalette("%") }, false},
-		{"Git: modifiche (diff)", "ctrl+shift+g", act(keymap.Changes), true},
-		{"Git: cronologia dei commit", "", func() tea.Cmd { return m.openChanges(true, "") }, true},
-		{"Git: cronologia del file", "", m.fileHistory, true},
-		{"Git: stash, metti da parte le modifiche", "", m.askStash, true},
-		{"Git: stash, riprendi le modifiche", "", m.pickStash, true},
+		{lang.T("Apri cartella o repository"), "ctrl+o", act(keymap.OpenRepo), false},
+		{lang.T("Apri o chiudi terminale nella repo"), lang.T("ctrl+ò"), act(keymap.Terminal), false},
+		{lang.T("Cerca testo nella repo"), "ctrl+p %", func() tea.Cmd { return m.openPalette("%") }, false},
+		{lang.T("Git: modifiche (diff)"), "ctrl+shift+g", act(keymap.Changes), true},
+		{lang.T("Git: cronologia dei commit"), "", func() tea.Cmd { return m.openChanges(true, "") }, true},
+		{lang.T("Git: cronologia del file"), "", m.fileHistory, true},
+		{lang.T("Git: stash, metti da parte le modifiche"), "", m.askStash, true},
+		{lang.T("Git: stash, riprendi le modifiche"), "", m.pickStash, true},
 		{"Git: pull", "", func() tea.Cmd { return m.runGit("Pull", (*git.Repo).Pull, nil) }, true},
-		{"Git: pull da main", "", func() tea.Cmd { return m.pullFrom("main") }, true},
-		{"Git: pull da un branch…", "", m.pickPull, true},
+		{lang.T("Git: pull da main"), "", func() tea.Cmd { return m.pullFrom("main") }, true},
+		{lang.T("Git: pull da un branch…"), "", m.pickPull, true},
 		{"Git: fetch --prune", "", func() tea.Cmd { return m.runGit("Fetch", (*git.Repo).FetchPrune, nil) }, true},
 		{"Git: checkout", "", func() tea.Cmd { return m.pickBranch(false) }, true},
-		{"Git: elenco branch", "", func() tea.Cmd { return m.pickBranch(false) }, true},
-		{"Git: elimina branch (branch -d)", "", func() tea.Cmd { return m.pickBranch(true) }, true},
-		{"Git: stage di tutto", "", func() tea.Cmd {
+		{lang.T("Git: elenco branch"), "", func() tea.Cmd { return m.pickBranch(false) }, true},
+		{lang.T("Git: elimina branch (branch -d)"), "", func() tea.Cmd { return m.pickBranch(true) }, true},
+		{lang.T("Git: stage di tutto"), "", func() tea.Cmd {
 			return m.runGit("Stage", func(r *git.Repo) (string, error) { return "", r.StageAll() }, nil)
 		}, true},
 		{"Git: commit", "", m.askCommit, true},
 		{"Git: push", "", func() tea.Cmd { return m.runGit("Push", (*git.Repo).Push, nil) }, true},
-		{"File: nuovo", "ctrl+n", act(keymap.NewFile), false},
-		{"Cartella: nuova", "alt+n", act(keymap.NewFolder), false},
-		{"File: rinomina", "", func() tea.Cmd { return m.askRename(m.currentPath()) }, false},
-		{"File: elimina", "", func() tea.Cmd { return m.askDelete(m.currentPath()) }, false},
-		{"File: salva", "ctrl+s", act(keymap.Save), false},
-		{"File: chiudi tab", "ctrl+w", act(keymap.CloseTab), false},
-		{"Formatta file", "alt+shift+f", act(keymap.Format), false},
-		{"Vai alla definizione", "f3", act(keymap.Definition), false},
-		{"Torna indietro dopo un salto", "shift+f3", act(keymap.Back), false},
-		{"Trova utilizzi del simbolo", "f4", act(keymap.References), false},
-		{"Rinomina simbolo", "f2", m.renameSymbol, false},
-		{"Informazioni sul simbolo", "f1", act(keymap.Hover), false},
-		{"Completa", "ctrl+spazio", act(keymap.Complete), false},
-		{"Prossimo problema", "f8", act(keymap.NextProblem), false},
-		{"Riavvia i language server", "", func() tea.Cmd { m.restartLSP(); return nil }, false},
-		{"Trova nel file", "ctrl+f", act(keymap.Find), false},
-		{"Vai alla riga", "ctrl+g", act(keymap.GotoLine), false},
-		{"Seleziona prossima ripetizione", "ctrl+d", act(keymap.AddNext), false},
-		{"Seleziona tutte le ripetizioni", "ctrl+shift+l", act(keymap.SelectMatches), false},
-		{"Sposta riga su", "alt+su", act(keymap.MoveUp), false},
-		{"Sposta riga giù", "alt+giù", act(keymap.MoveDown), false},
-		{"Copia riga sotto", "alt+shift+giù", act(keymap.CopyDown), false},
-		{"Commenta o scommenta", "ctrl+k ctrl+c", act(keymap.Comment), false},
-		{"Scommenta", "ctrl+k ctrl+u", act(keymap.Uncomment), false},
-		{"Annulla", "ctrl+z", act(keymap.Undo), false},
-		{"Ripeti", "ctrl+y", act(keymap.Redo), false},
-		{"Mostra o nascondi albero", "ctrl+b", act(keymap.Sidebar), false},
-		{"Cambia tema", "", m.pickTheme, false},
-		{"Mostra o nascondi icone dell'albero", "", m.toggleIcons, false},
-		{"Aiuto: comandi base", "f10", act(keymap.Help), false},
-		{"Esci", "ctrl+q", act(keymap.Quit), false},
+		{lang.T("File: nuovo"), "ctrl+n", act(keymap.NewFile), false},
+		{lang.T("Cartella: nuova"), "alt+n", act(keymap.NewFolder), false},
+		{lang.T("File: rinomina"), "", func() tea.Cmd { return m.askRename(m.currentPath()) }, false},
+		{lang.T("File: elimina"), "", func() tea.Cmd { return m.askDelete(m.currentPath()) }, false},
+		{lang.T("File: salva"), "ctrl+s", act(keymap.Save), false},
+		{lang.T("File: chiudi tab"), "ctrl+w", act(keymap.CloseTab), false},
+		{lang.T("Formatta file"), "alt+shift+f", act(keymap.Format), false},
+		{lang.T("Vai alla definizione"), "f3", act(keymap.Definition), false},
+		{lang.T("Torna indietro dopo un salto"), "shift+f3", act(keymap.Back), false},
+		{lang.T("Trova utilizzi del simbolo"), "f4", act(keymap.References), false},
+		{lang.T("Rinomina simbolo"), "f2", m.renameSymbol, false},
+		{lang.T("Informazioni sul simbolo"), "f1", act(keymap.Hover), false},
+		{lang.T("Completa"), lang.T("ctrl+spazio"), act(keymap.Complete), false},
+		{lang.T("Prossimo problema"), "f8", act(keymap.NextProblem), false},
+		{lang.T("Riavvia i language server"), "", func() tea.Cmd { m.restartLSP(); return nil }, false},
+		{lang.T("Trova nel file"), "ctrl+f", act(keymap.Find), false},
+		{lang.T("Vai alla riga"), "ctrl+g", act(keymap.GotoLine), false},
+		{lang.T("Seleziona prossima ripetizione"), "ctrl+d", act(keymap.AddNext), false},
+		{lang.T("Seleziona tutte le ripetizioni"), "ctrl+shift+l", act(keymap.SelectMatches), false},
+		{lang.T("Sposta riga su"), lang.T("alt+su"), act(keymap.MoveUp), false},
+		{lang.T("Sposta riga giù"), lang.T("alt+giù"), act(keymap.MoveDown), false},
+		{lang.T("Copia riga sotto"), lang.T("alt+shift+giù"), act(keymap.CopyDown), false},
+		{lang.T("Commenta o scommenta"), "ctrl+k ctrl+c", act(keymap.Comment), false},
+		{lang.T("Scommenta"), "ctrl+k ctrl+u", act(keymap.Uncomment), false},
+		{lang.T("Annulla"), "ctrl+z", act(keymap.Undo), false},
+		{lang.T("Ripeti"), "ctrl+y", act(keymap.Redo), false},
+		{lang.T("Mostra o nascondi albero"), "ctrl+b", act(keymap.Sidebar), false},
+		{lang.T("Cambia tema"), "", m.pickTheme, false},
+		{lang.T("Language / Lingua: cambia"), "", m.pickLang, false},
+		{lang.T("Mostra o nascondi icone dell'albero"), "", m.toggleIcons, false},
+		{lang.T("Aiuto: comandi base"), "f10", act(keymap.Help), false},
+		{lang.T("Esci"), "ctrl+q", act(keymap.Quit), false},
 	}
 }
 
@@ -156,7 +158,7 @@ func paletteMode(s string) (int, string) {
 
 func (m *Model) openPalette(text string) tea.Cmd {
 	p := palette.New("Palette", text)
-	p.Hint = "nome del file,  > comandi,  % testo nella repo"
+	p.Hint = lang.T("nome del file,  > comandi,  % testo nella repo")
 	p.Query = func(s string) string { _, q := paletteMode(s); return q }
 	o := m.show(p, func(it palette.Item, ok bool) tea.Cmd {
 		if !ok {
@@ -180,7 +182,7 @@ func (m *Model) openPalette(text string) tea.Cmd {
 		p.Unfiltered = mode == modeText
 		p.Toggles = nil
 		if mode == modeText {
-			p.Toggles = []palette.Toggle{{Label: "Maiuscole/minuscole", Key: keyCase, On: m.searchOpt.Case}, {Label: "Parola intera", Key: keyWord, On: m.searchOpt.Word}}
+			p.Toggles = []palette.Toggle{{Label: lang.T("Maiuscole/minuscole"), Key: keyCase, On: m.searchOpt.Case}, {Label: lang.T("Parola intera"), Key: keyWord, On: m.searchOpt.Word}}
 		}
 		switch mode {
 		case modeCommands:
@@ -204,10 +206,10 @@ func (m *Model) openPalette(text string) tea.Cmd {
 			}
 			if len([]rune(strings.TrimSpace(q))) < 2 {
 				p.SetItems(nil)
-				p.Note = "Scrivi almeno 2 caratteri"
+				p.Note = lang.T("Scrivi almeno 2 caratteri")
 				return nil
 			}
-			p.Note = "Cerco…"
+			p.Note = lang.T("Cerco…")
 			seq := m.seq
 			return tea.Tick(searchDelay, func(time.Time) tea.Msg { return searchTickMsg{seq, q} })
 		}
@@ -301,9 +303,9 @@ func (m *Model) searchText(msg searchTickMsg) tea.Cmd {
 			label, marks := hitLabel(h, w-min(w/2, len(detail))-2)
 			items[i] = palette.Item{Label: label, Detail: detail, Value: h, Marks: marks}
 		}
-		note := plural(len(hits), "riga trovata", "righe trovate")
+		note := plural(len(hits), lang.T("riga trovata"), lang.T("righe trovate"))
 		if len(hits) >= search.MaxResults {
-			note = fmt.Sprintf("Prime %d righe: restringi la ricerca", len(hits))
+			note = fmt.Sprintf(lang.T("Prime %d righe: restringi la ricerca"), len(hits))
 		}
 		return itemsMsg{msg.seq, items, note}
 	}
@@ -352,8 +354,8 @@ func looksLikePath(s string) bool {
 }
 
 func (m *Model) pickRepo() tea.Cmd {
-	p := palette.New("Apri repository", "")
-	p.Hint = "filtra le recenti o scrivi un percorso (tab completa, canc toglie dall'elenco)"
+	p := palette.New(lang.T("Apri repository"), "")
+	p.Hint = lang.T("filtra le recenti o scrivi un percorso (tab completa, canc toglie dall'elenco)")
 	recent := func() []palette.Item {
 		var items []palette.Item
 		for _, r := range m.state.Repos {
@@ -367,12 +369,12 @@ func (m *Model) pickRepo() tea.Cmd {
 		if ok {
 			return m.openRepo(it.Value.(string))
 		}
-		m.fail("Cartella non trovata")
+		m.fail(lang.T("Cartella non trovata"))
 		return nil
 	})
 	p.SetItems(recent())
 	if len(m.state.Repos) < 2 {
-		p.Note = "Nessun'altra repo recente: scrivi un percorso"
+		p.Note = lang.T("Nessun'altra repo recente: scrivi un percorso")
 	}
 	o.change = func(s string) tea.Cmd {
 		m.seq++
@@ -412,7 +414,7 @@ func completeDir(root, s string) []palette.Item {
 	var items []palette.Item
 	if info, err := os.Stat(full); err == nil && info.IsDir() {
 		c := filepath.Clean(full)
-		items = append(items, palette.Item{Label: "Apri " + c, Value: c})
+		items = append(items, palette.Item{Label: lang.T("Apri ") + c, Value: c})
 	}
 	dir, prefix := filepath.Split(full)
 	list, _ := os.ReadDir(dir)
@@ -436,22 +438,22 @@ func completeDir(root, s string) []palette.Item {
 
 func (m *Model) pickBranch(remove bool) tea.Cmd {
 	if m.repo == nil {
-		m.fail("Questa cartella non è una repository git")
+		m.fail(lang.T("Questa cartella non è una repository git"))
 		return nil
 	}
-	title := "Branch: invio per il checkout"
+	title := lang.T("Branch: invio per il checkout")
 	if remove {
-		title = "Elimina branch (solo se già unito)"
+		title = lang.T("Elimina branch (solo se già unito)")
 	}
 	p := palette.New(title, "")
-	p.Hint, p.Note = "filtra", "Leggo i branch…"
+	p.Hint, p.Note = lang.T("filtra"), lang.T("Leggo i branch…")
 	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
 		if !ok {
 			return nil
 		}
 		b := it.Value.(git.Branch)
 		if remove {
-			return m.runGit("Elimina "+b.Name, func(r *git.Repo) (string, error) { return r.DeleteBranch(b.Name) }, nil)
+			return m.runGit(lang.T("Elimina ")+b.Name, func(r *git.Repo) (string, error) { return r.DeleteBranch(b.Name) }, nil)
 		}
 		if b.Current {
 			return nil
@@ -475,30 +477,30 @@ func (m *Model) pickBranch(remove bool) tea.Cmd {
 			}
 			label, detail := b.Name, strings.TrimSpace(b.Upstream+" "+b.Track)
 			if b.Current {
-				detail = strings.TrimSpace(detail + " ● attuale")
+				detail = strings.TrimSpace(detail + lang.T(" ● attuale"))
 			}
 			if b.Remote {
-				detail = "remoto"
+				detail = lang.T("remoto")
 			}
 			items = append(items, palette.Item{Label: label, Detail: detail, Value: b})
 		}
 		note := ""
 		if len(items) == 0 {
-			note = "Nessun branch"
+			note = lang.T("Nessun branch")
 		}
 		return itemsMsg{seq, items, note}
 	}
 }
 
 func (m *Model) pullFrom(branch string) tea.Cmd {
-	return m.runGit("Pull da "+branch, func(r *git.Repo) (string, error) { return r.PullFrom(branch) }, nil)
+	return m.runGit(lang.T("Pull da ")+branch, func(r *git.Repo) (string, error) { return r.PullFrom(branch) }, nil)
 }
 
 // pickPull sceglie da quale branch remoto fare pull; si può anche scrivere il
 // nome di uno non ancora scaricato.
 func (m *Model) pickPull() tea.Cmd {
-	p := palette.New("Pull da un branch in "+m.st.Branch, "")
-	p.Hint, p.Note = "filtra o scrivi il nome", "Leggo i branch…"
+	p := palette.New(lang.T("Pull da un branch in ")+m.st.Branch, "")
+	p.Hint, p.Note = lang.T("filtra o scrivi il nome"), lang.T("Leggo i branch…")
 	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
 		name := strings.TrimSpace(p.Input.Value())
 		if ok {
@@ -534,24 +536,24 @@ func (m *Model) toggleIcons() tea.Cmd {
 	hide, file := m.noIcons, m.stateFile
 	return func() tea.Msg {
 		if err := workspace.SetNoIcons(file, hide); err != nil {
-			return failMsg("Scelta non ricordata: " + err.Error())
+			return failMsg(lang.T("Scelta non ricordata: ") + err.Error())
 		}
 		return nil
 	}
 }
 
 func (m *Model) pickTheme() tea.Cmd {
-	p := palette.New("Tema", "")
+	p := palette.New(lang.T("Tema"), "")
 	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
 		if !ok {
 			return nil
 		}
 		name, file := it.Value.(string), m.stateFile
 		theme.Use(name)
-		m.info("Tema: " + name)
+		m.info(lang.T("Tema: ") + lang.T(name))
 		return func() tea.Msg {
 			if err := workspace.SetTheme(file, name); err != nil {
-				return failMsg("Tema non ricordato: " + err.Error())
+				return failMsg(lang.T("Tema non ricordato: ") + err.Error())
 			}
 			return nil
 		}
@@ -560,9 +562,41 @@ func (m *Model) pickTheme() tea.Cmd {
 	for _, n := range theme.Names() {
 		detail := ""
 		if n == theme.Name() {
-			detail = "● attuale"
+			detail = lang.T("● attuale")
 		}
-		items = append(items, palette.Item{Label: n, Detail: detail, Value: n})
+		items = append(items, palette.Item{Label: lang.T(n), Detail: detail, Value: n})
+	}
+	p.SetItems(items)
+	return nil
+}
+
+func (m *Model) pickLang() tea.Cmd {
+	p := palette.New(lang.T("Lingua"), "")
+	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
+		if !ok {
+			return nil
+		}
+		code, file := it.Value.(string), m.stateFile
+		lang.Use(code)
+		m.info(lang.T("Lingua: ") + it.Label)
+		save := func() tea.Msg {
+			if err := workspace.SetLang(file, code); err != nil {
+				return failMsg(lang.T("Lingua non ricordata: ") + err.Error())
+			}
+			return nil
+		}
+		if m.changes { // il diff mostrato contiene note già tradotte
+			return tea.Batch(save, m.loadDiff())
+		}
+		return save
+	})
+	var items []palette.Item
+	for _, l := range lang.All {
+		detail := ""
+		if l.Code == lang.Code() {
+			detail = lang.T("● attuale")
+		}
+		items = append(items, palette.Item{Label: l.Name, Detail: detail, Value: l.Code})
 	}
 	p.SetItems(items)
 	return nil
@@ -576,17 +610,17 @@ func (m *Model) askCommit() tea.Cmd {
 		}
 	}
 	if staged == 0 {
-		m.fail("Niente in stage: in «Git: modifiche» usa spazio su un file, o a per tutti")
+		m.fail(lang.T("Niente in stage: in «Git: modifiche» usa spazio su un file, o a per tutti"))
 		return nil
 	}
-	o := m.prompt("Commit", "", "messaggio", func(msg string) tea.Cmd {
+	o := m.prompt("Commit", "", lang.T("messaggio"), func(msg string) tea.Cmd {
 		if msg == "" {
-			m.fail("Commit annullato: messaggio vuoto")
+			m.fail(lang.T("Commit annullato: messaggio vuoto"))
 			return nil
 		}
 		return m.runGit("Commit", func(r *git.Repo) (string, error) { return r.Commit(msg) }, nil)
 	})
-	o.Note = fmt.Sprintf("%d file in stage su %s", staged, m.st.Branch)
+	o.Note = fmt.Sprintf(lang.T("%d file in stage su %s"), staged, m.st.Branch)
 	return nil
 }
 
@@ -595,11 +629,11 @@ func (m *Model) askLine() tea.Cmd {
 	if d == nil {
 		return nil
 	}
-	m.prompt("Vai alla riga", "", fmt.Sprintf("1-%d, anche riga:colonna", d.ed.Buf.LineCount()), func(s string) tea.Cmd {
+	m.prompt(lang.T("Vai alla riga"), "", fmt.Sprintf(lang.T("1-%d, anche riga:colonna"), d.ed.Buf.LineCount()), func(s string) tea.Cmd {
 		ls, cs, _ := strings.Cut(s, ":")
 		l, err := strconv.Atoi(strings.TrimSpace(ls))
 		if err != nil {
-			m.fail("Numero di riga non valido")
+			m.fail(lang.T("Numero di riga non valido"))
 			return nil
 		}
 		l = max(1, min(l, d.ed.Buf.LineCount()))
@@ -636,9 +670,9 @@ func (m *Model) currentDir() string {
 
 func (m *Model) askCreate(dir string, folder bool) tea.Cmd {
 	root, gen := m.root, m.gen
-	title, hint := "Nuovo file", "percorso; con / finale crea una cartella"
+	title, hint := lang.T("Nuovo file"), lang.T("percorso; con / finale crea una cartella")
 	if folder {
-		title, hint = "Nuova cartella", "nome, anche annidato: a/b/c"
+		title, hint = lang.T("Nuova cartella"), lang.T("nome, anche annidato: a/b/c")
 	}
 	m.prompt(title, dir, hint, func(rel string) tea.Cmd {
 		if rel == "" || rel == dir {
@@ -661,7 +695,7 @@ func (m *Model) askRename(from string) tea.Cmd {
 		return nil
 	}
 	root, gen := m.root, m.gen
-	m.prompt("Rinomina "+from, from, "nuovo percorso", func(to string) tea.Cmd {
+	m.prompt(lang.T("Rinomina ")+from, from, lang.T("nuovo percorso"), func(to string) tea.Cmd {
 		if to == "" || to == from {
 			return nil
 		}
@@ -681,11 +715,11 @@ func (m *Model) askDelete(rel string) tea.Cmd {
 		return nil
 	}
 	gen, full := m.gen, m.abs(rel)
-	text, label := rel+" verrà spostato nel Cestino.", "sposta nel Cestino"
+	text, label := rel+lang.T(" verrà spostato nel Cestino."), lang.T("sposta nel Cestino")
 	if trash.Permanent {
-		text, label = rel+" verrà eliminato in modo definitivo.", "elimina"
+		text, label = rel+lang.T(" verrà eliminato in modo definitivo."), lang.T("elimina")
 	}
-	m.dialog = &dialog{"Eliminare?", text, []option{{"e", label, func() tea.Cmd {
+	m.dialog = &dialog{lang.T("Eliminare?"), text, []option{{lang.Pick("e", "d"), label, func() tea.Cmd {
 		return m.flush(func() tea.Cmd {
 			return func() tea.Msg { return fileOpMsg{gen: gen, err: trash.Remove(full), from: full} }
 		})
@@ -716,7 +750,7 @@ func (m *Model) onFileOp(msg fileOpMsg) tea.Cmd {
 		}
 	}
 	if msg.to != "" && msg.from == "" && !msg.open {
-		m.info("Cartella creata: " + msg.show)
+		m.info(lang.T("Cartella creata: ") + msg.show)
 		m.showSidebar = true
 	}
 	if msg.show != "" {
@@ -753,7 +787,7 @@ func (m *Model) terminal() tea.Cmd {
 	}
 	if m.paneOpen() {
 		if err := m.pane.Close(); err != nil {
-			m.fail("Terminale non chiuso: " + err.Error())
+			m.fail(lang.T("Terminale non chiuso: ") + err.Error())
 			return nil
 		}
 		m.pane = nil
@@ -788,10 +822,10 @@ func (m *Model) format() tea.Cmd {
 		return nil
 	}
 	if d.ed.ReadOnly != "" {
-		m.fail("Sola lettura: " + d.ed.ReadOnly)
+		m.fail(lang.T("Sola lettura: ") + lang.T(d.ed.ReadOnly))
 		return nil
 	}
-	m.info("Formatto…")
+	m.info(lang.T("Formatto…"))
 	root, path, text, v, indent := m.root, d.path, d.ed.Buf.String(), d.ed.Buf.Version(), d.ed.Buf.IndentUnit()
 	return func() tea.Msg {
 		out, tool, err := format.Source(root, path, text, indent)
@@ -805,20 +839,20 @@ func (m *Model) onFormatted(msg formattedMsg) {
 	case m.docIndex(d) < 0:
 	case msg.err != nil && strings.Contains(msg.err.Error(), "\n"):
 		m.message = ""
-		m.dialog = &dialog{"Formattazione non riuscita", msg.err.Error(), nil}
+		m.dialog = &dialog{lang.T("Formattazione non riuscita"), msg.err.Error(), nil}
 	case msg.err != nil:
-		m.fail("Formattazione non riuscita: " + msg.err.Error())
+		m.fail(lang.T("Formattazione non riuscita: ") + msg.err.Error())
 	case d.ed.Buf.Version() != msg.version:
-		m.fail("Il testo è cambiato durante la formattazione: riprova")
+		m.fail(lang.T("Il testo è cambiato durante la formattazione: riprova"))
 	case strings.TrimSpace(msg.out) == "" && strings.TrimSpace(d.ed.Buf.String()) != "":
-		m.fail(msg.tool + " non ha restituito nulla: testo lasciato com'era")
+		m.fail(msg.tool + lang.T(" non ha restituito nulla: testo lasciato com'era"))
 	default:
 		d.ed.Buf.Reload(strings.Split(buffer.NormalizeNewlines(msg.out), "\n"))
 		d.ed.Reveal()
 		if d.ed.Buf.Version() == msg.version {
-			m.info("Già formattato (" + msg.tool + ")")
+			m.info(lang.T("Già formattato (") + msg.tool + ")")
 		} else {
-			m.info("Formattato con " + msg.tool)
+			m.info(lang.T("Formattato con ") + msg.tool)
 		}
 	}
 }

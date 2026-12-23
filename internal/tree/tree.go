@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
@@ -279,7 +280,7 @@ func (t *Tree) View(w, h int, focused bool, active string, icons bool) []string 
 func local(root, rel string) (string, error) {
 	p := filepath.FromSlash(rel)
 	if !filepath.IsLocal(p) || filepath.Clean(p) == "." {
-		return "", errors.New("nome non valido: " + rel)
+		return "", errors.New(lang.T("nome non valido: ") + rel)
 	}
 	return filepath.Join(root, p), nil
 }
@@ -291,7 +292,7 @@ func Create(root, rel string) error {
 		return err
 	}
 	if _, err := os.Lstat(p); err == nil {
-		return errors.New("esiste già: " + rel)
+		return errors.New(lang.T("esiste già: ") + rel)
 	}
 	if strings.HasSuffix(rel, "/") || strings.HasSuffix(rel, `\`) && filepath.Separator == '\\' {
 		return os.MkdirAll(p, 0o755)
@@ -319,7 +320,7 @@ func Rename(root, from, to string) error {
 	if di, err := os.Lstat(dst); err == nil {
 		// su Windows cambiare solo le maiuscole punta allo stesso file
 		if si, err := os.Lstat(src); err != nil || !os.SameFile(si, di) {
-			return errors.New("esiste già: " + to)
+			return errors.New(lang.T("esiste già: ") + to)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {

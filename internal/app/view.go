@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
+	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 	"github.com/andreadebortoli2/egg/internal/welcome"
 )
@@ -62,7 +63,7 @@ func (m *Model) View() tea.View {
 	v.BackgroundColor, v.ForegroundColor = theme.Bg.Color(), theme.Fg.Color()
 	v.WindowTitle = "egg · " + theme.Clean(filepath.Base(m.root))
 	if m.w < 30 || m.h < 6 {
-		v.SetContent(theme.Fit("Finestra troppo piccola", m.w))
+		v.SetContent(theme.Fit(lang.T("Finestra troppo piccola"), m.w))
 		return v
 	}
 	lines := make([]string, 0, m.h)
@@ -180,13 +181,13 @@ func (m *Model) header() string {
 	right := theme.Parts(bg, info)
 	m.helpBtn = m.w
 	if m.w >= 60 {
-		help := theme.Parts(bg, []string{"f10 aiuto"})
+		help := theme.Parts(bg, []string{lang.T("f10 aiuto")})
 		m.helpBtn -= ansi.StringWidth(help) - 1 // il divisore non fa parte del pulsante
 		right += help
 	}
 	m.headerBtn = [2]int{}
 	if m.paneOpen() {
-		label := theme.Parts(bg, []string{theme.SGR(theme.Teal, bg, false) + "terminale ×"})
+		label := theme.Parts(bg, []string{theme.SGR(theme.Teal, bg, false) + lang.T("terminale ×")})
 		end := m.w - ansi.StringWidth(right)
 		m.headerBtn = [2]int{end - ansi.StringWidth(label) + 1, end}
 		right = label + right
@@ -212,7 +213,7 @@ func (m *Model) sidebar(h int) []string {
 	if d := m.doc(); d != nil {
 		active = m.rel(d.path)
 	}
-	return theme.Frame(w, theme.Box{Title: theme.Heading("FILE", color, on), Rows: m.tree.View(w, h-1, on, active, !m.noIcons), On: on})
+	return theme.Frame(w, theme.Box{Title: theme.Heading(lang.T("FILE"), color, on), Rows: m.tree.View(w, h-1, on, active, !m.noIcons), On: on})
 }
 
 func (m *Model) main() []string {
@@ -315,12 +316,12 @@ func (m *Model) status() (string, int) {
 	normal := theme.SGR(theme.Fg, bg, false)
 	d := m.doc()
 	if m.finding && (m.findDiff || d != nil) {
-		label, count := " Trova nel diff: ", m.diff.FindCount
+		label, count := lang.T(" Trova nel diff: "), m.diff.FindCount
 		if !m.findDiff {
-			label, count = " Trova: ", d.ed.FindCount
+			label, count = lang.T(" Trova: "), d.ed.FindCount
 		}
 		cur, total := count()
-		right := fmt.Sprintf(" %d/%d  invio ↓  maiusc+invio ↑  esc ", cur, total)
+		right := fmt.Sprintf(lang.T(" %d/%d  invio ↓  maiusc+invio ↑  esc "), cur, total)
 		iw := max(5, m.w-len(label)-ansi.StringWidth(right))
 		in, x := m.findInput.View(iw, bg)
 		return theme.Fit(theme.SGR(theme.Accent, bg, true)+label+in+theme.SGR(theme.Dim, bg, false)+right, m.w), len(label) + x
@@ -330,7 +331,7 @@ func (m *Model) status() (string, int) {
 	case m.busy != "":
 		left = theme.SGR(theme.Accent, bg, true) + " " + m.busy + "…"
 	case m.chord != "":
-		left = theme.SGR(theme.Accent, bg, true) + " " + m.chord + "…" + normal + "  ctrl+c commenta o scommenta  ctrl+u scommenta  esc annulla"
+		left = theme.SGR(theme.Accent, bg, true) + " " + m.chord + "…" + normal + lang.T("  ctrl+c commenta o scommenta  ctrl+u scommenta  esc annulla")
 	case m.message != "":
 		c := theme.Green
 		if m.isErr {
@@ -338,13 +339,13 @@ func (m *Model) status() (string, int) {
 		}
 		left = theme.SGR(c, bg, false) + " " + theme.Clean(m.message)
 	case m.changes && m.diff.Inside:
-		left = normal + " ↑↓ riga  n/p modifica dopo/prima  e apri il file  ctrl+f trova  ←→ di lato  esc elenco"
+		left = normal + lang.T(" ↑↓ riga  n/p modifica dopo/prima  e apri il file  ctrl+f trova  ←→ di lato  esc elenco")
 	case m.changes && m.diff.OnCommits:
-		left = normal + " ↑↓ commit  invio entra nel diff  pag↑↓ scorri  tab modifiche  esc " + map[bool]string{true: "chiudi", false: "tutti i commit"}[m.diff.History == ""]
+		left = normal + lang.T(" ↑↓ commit  invio entra nel diff  pag↑↓ scorri  tab modifiche  esc ") + map[bool]string{true: lang.T("chiudi"), false: lang.T("tutti i commit")}[m.diff.History == ""]
 	case m.changes:
-		left = normal + " invio entra nel diff  e apri il file  spazio stage  a tutti  c commit  canc scarta  tab commit  esc chiudi"
+		left = normal + lang.T(" invio entra nel diff  e apri il file  spazio stage  a tutti  c commit  canc scarta  tab commit  esc chiudi")
 	case m.focus == onSidebar && m.showSidebar:
-		left = normal + " invio apri  n file  N cartella  r rinomina  canc elimina  esc editor"
+		left = normal + lang.T(" invio apri  n file  N cartella  r rinomina  canc elimina  esc editor")
 	case d != nil:
 		left = normal + " " + theme.Clean(m.rel(d.path))
 		if ds := d.ed.DiagsAt(d.ed.Buf.Primary().Head.Line); len(ds) > 0 {
@@ -355,11 +356,11 @@ func (m *Model) status() (string, int) {
 	if d != nil && !m.changes {
 		p := d.ed.Buf.Primary().Head
 		if n := len(d.ed.Buf.Sels()); n > 1 {
-			right = append(right, fmt.Sprintf("%d cursori", n))
+			right = append(right, fmt.Sprintf(lang.T("%d cursori"), n))
 		}
-		right = append(right, fmt.Sprintf("Riga %d, Col %d", p.Line+1, buffer.VisualCol(d.ed.Buf.Line(p.Line), p.Col)+1))
+		right = append(right, fmt.Sprintf(lang.T("Riga %d, Col %d"), p.Line+1, buffer.VisualCol(d.ed.Buf.Line(p.Line), p.Col)+1))
 		if d.ed.ReadOnly != "" {
-			right = append(right, "sola lettura")
+			right = append(right, lang.T("sola lettura"))
 		}
 		eol := "LF"
 		if d.format.CRLF {
@@ -367,7 +368,7 @@ func (m *Model) status() (string, int) {
 		}
 		right = append(right, eol)
 		if d.ed.HL != nil {
-			right = append(right, d.ed.HL.Lang)
+			right = append(right, lang.T(d.ed.HL.Lang))
 		}
 		right = append(right, m.lspStatus(d)...)
 	}
@@ -399,7 +400,7 @@ text:
 	for _, o := range m.dialog.options {
 		opts = append(opts, "["+o.key+"] "+o.label)
 	}
-	opts = append(opts, map[bool]string{true: "[esc] chiudi", false: "[esc] annulla"}[len(opts) == 0])
+	opts = append(opts, map[bool]string{true: lang.T("[esc] chiudi"), false: lang.T("[esc] annulla")}[len(opts) == 0])
 	out = append(out, row(theme.Fg, ""), row(theme.Accent, strings.Join(opts, "   ")))
 	return append(out, frame+"╰"+strings.Repeat("─", w-2)+"╯")
 }
