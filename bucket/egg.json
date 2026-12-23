@@ -1,19 +1,19 @@
 {
-    "version": "0.5.0",
+    "version": "0.5.1",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/andreadebortoli2/egg/releases/download/v0.5.0/egg_0.5.0_windows_amd64.zip",
+            "url": "https://github.com/andreadebortoli2/egg/releases/download/v0.5.1/egg_0.5.1_windows_amd64.zip",
             "bin": [
                 "egg.exe"
             ],
-            "hash": "61ce407d02f3bf773ea5fd4e4354786c566ff53c35c1018f600a3aa687c23ca9"
+            "hash": "58ddfddd4f67693f9f9abfca537cbcf8930630b0c3036b60452505f74971fccf"
         },
         "arm64": {
-            "url": "https://github.com/andreadebortoli2/egg/releases/download/v0.5.0/egg_0.5.0_windows_arm64.zip",
+            "url": "https://github.com/andreadebortoli2/egg/releases/download/v0.5.1/egg_0.5.1_windows_arm64.zip",
             "bin": [
                 "egg.exe"
             ],
-            "hash": "298a82cacc405f92fcbab7134f0f02eedf757bef44c0ccb45423b02bef8459cd"
+            "hash": "34e76c6375d0ac022005389966299d1489618d8f33ac236304afdf0aa31d5e3f"
         }
     },
     "homepage": "https://github.com/andreadebortoli2/egg",
