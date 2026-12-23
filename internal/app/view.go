@@ -91,7 +91,7 @@ func (m *Model) View() tea.View {
 		m.place(lines, m.helpView())
 	case m.finding:
 		cx, cy, cursor = findX, m.h-1, true
-	case m.focus == onEditor && !m.changes && m.doc() != nil:
+	case m.focus == onEditor && !m.changes && m.doc() != nil && m.doc().view == nil:
 		cx, cy, cursor = m.doc().ed.Cursor()
 		cx, cy = cx+m.mainX(), cy+bodyY
 		if cursor {
@@ -227,7 +227,11 @@ func (m *Model) main() []string {
 	}
 	on := m.focus == onEditor || !m.showSidebar
 	if d := m.doc(); d != nil {
-		return theme.Frame(w, theme.Box{Title: m.tabBar(on), Rows: d.ed.View(), On: on})
+		rows := d.ed.View
+		if d.view != nil {
+			rows = func() []string { return d.view.Lines(w, m.bodyH(), on) }
+		}
+		return theme.Frame(w, theme.Box{Title: m.tabBar(on), Rows: rows(), On: on})
 	}
 	return theme.Frame(w, theme.Box{Rows: welcome.View(w, m.bodyH()), On: on})
 }
@@ -319,6 +323,9 @@ func (m *Model) status() (string, int) {
 		label, count := lang.T(" Trova nel diff: "), m.diff.FindCount
 		if !m.findDiff {
 			label, count = lang.T(" Trova: "), d.ed.FindCount
+			if d.view != nil {
+				count = d.view.FindCount
+			}
 		}
 		cur, total := count()
 		right := fmt.Sprintf(lang.T(" %d/%d  invio ↓  maiusc+invio ↑  esc "), cur, total)
@@ -346,6 +353,8 @@ func (m *Model) status() (string, int) {
 		left = normal + lang.T(" invio entra nel diff  e apri il file  spazio stage  a tutti  c commit  canc scarta  tab commit  esc chiudi")
 	case m.focus == onSidebar && m.showSidebar:
 		left = normal + lang.T(" invio apri  n file  N cartella  r rinomina  canc elimina  esc editor")
+	case d != nil && d.view != nil:
+		left = normal + " " + theme.Clean(m.viewLeft(d))
 	case d != nil:
 		left = normal + " " + theme.Clean(m.rel(d.path))
 		if ds := d.ed.DiagsAt(d.ed.Buf.Primary().Head.Line); len(ds) > 0 {
@@ -353,7 +362,12 @@ func (m *Model) status() (string, int) {
 		}
 	}
 	var right []string
-	if d != nil && !m.changes {
+	if d != nil && !m.changes && d.view != nil {
+		right = m.viewRight(d)
+	} else if d != nil && !m.changes {
+		if s := m.viewHint(d); s != "" {
+			right = append(right, s)
+		}
 		p := d.ed.Buf.Primary().Head
 		if n := len(d.ed.Buf.Sels()); n > 1 {
 			right = append(right, fmt.Sprintf(lang.T("%d cursori"), n))
@@ -461,7 +475,7 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		m.focus = onSidebar
 		if m.finding {
 			m.finding = false
-			m.doc().ed.SetFind("")
+			m.doc().setFind("")
 		}
 		if m.tree.ClickRow(y) {
 			return m.openRow()
@@ -500,6 +514,9 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		return nil
 	}
 	m.focus = onEditor
+	if d := m.doc(); d.view != nil {
+		return m.clickView(d, ms.X-m.mainX(), ms.Y-bodyY)
+	}
 	ed := m.doc().ed
 	p := ed.PosAt(ms.X-m.mainX(), ms.Y-bodyY)
 	switch {
@@ -563,6 +580,8 @@ func (m *Model) onWheel(ms tea.Mouse) tea.Cmd {
 		return m.moreLog()
 	case m.onSide(ms.X):
 		m.tree.Scroll(dy)
+	case m.doc() != nil && m.doc().view != nil:
+		m.doc().view.Scroll(dy, dx)
 	case m.doc() != nil:
 		m.doc().ed.Scroll(dy, dx)
 	}

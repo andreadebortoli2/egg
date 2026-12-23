@@ -115,7 +115,7 @@ func (m *Model) loadState() tea.Cmd {
 			if !filepath.IsAbs(p) {
 				p = filepath.Join(root, filepath.FromSlash(p))
 			}
-			f, err := buffer.Load(p)
+			f, err := buffer.Open(p)
 			if err != nil {
 				continue // il file non c'è più
 			}
@@ -126,7 +126,7 @@ func (m *Model) loadState() tea.Cmd {
 			msg.tabs = append(msg.tabs, loadedMsg{path: p, file: f, at: &buffer.Sel{Anchor: at, Head: at}})
 		}
 		if extra != "" {
-			f, err := buffer.Load(extra)
+			f, err := buffer.Open(extra)
 			msg.tabs = append(msg.tabs, loadedMsg{path: extra, file: f, err: err})
 			msg.act = len(msg.tabs) - 1
 		}
@@ -210,7 +210,7 @@ func (m *Model) poll() tea.Cmd {
 			s := &docs[i]
 			s.changed, s.err = buffer.Changed(paths[i], s.was)
 			if s.changed && s.err == nil {
-				s.file, s.err = buffer.Load(paths[i])
+				s.file, s.err = buffer.Open(paths[i])
 			}
 		}
 		stamp := ""
@@ -230,6 +230,7 @@ func (m *Model) onPoll(msg pollMsg) tea.Cmd {
 	if msg.gen != m.gen {
 		return nil
 	}
+	var cmds []tea.Cmd
 	for _, s := range msg.docs {
 		d := s.d
 		if d.saving || d.stamp != s.was || d.conflict || m.docIndex(d) < 0 {
@@ -256,15 +257,15 @@ func (m *Model) onPoll(msg pollMsg) tea.Cmd {
 			d.conflict = true
 			m.askSave(d)
 		default:
-			m.setFile(d, s.file)
+			cmds = append(cmds, m.setFile(d, s.file))
 		}
 	}
 	m.polls++
 	if msg.stamp != m.gitStamp || m.polls%slowPoll == 0 {
 		m.gitStamp = msg.stamp
-		return m.loadStatus()
+		cmds = append(cmds, m.loadStatus())
 	}
-	return nil
+	return tea.Batch(cmds...)
 }
 
 func (m *Model) docIndex(d *doc) int {
@@ -320,6 +321,9 @@ func (m *Model) watch() tea.Cmd {
 }
 
 func (m *Model) colorize(d *doc) tea.Cmd {
+	if d.binary {
+		return m.describe(d)
+	}
 	if d.hlBusy {
 		return nil
 	}

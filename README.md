@@ -188,6 +188,7 @@ Tutte le altre:
 |---|---|
 | `alt+c`, `alt+w` | Nella ricerca `%`: distingui maiuscole/minuscole, solo parole intere (anche con un clic) |
 | `ctrl+n`, `alt+n` | Nuovo file, nuova cartella |
+| `alt+v` | Cambia vista: tabella per CSV ed Excel, testo formattato per il Markdown |
 | `alt+su`, `alt+giù` | Sposta la riga o le righe selezionate |
 | `alt+shift+giù` | Copia sotto la riga o le righe selezionate |
 | `alt+shift+f` | Formatta il file |
@@ -216,6 +217,23 @@ Con il terminale di `ctrl+ò` aperto, Windows Terminal usa `alt+giù` per passar
 ### Albero dei file
 
 Nell'albero: `invio` apre, `n` crea un file, `N` una cartella, `r` o `f2` rinomina, `canc` sposta nel Cestino.
+
+### PDF, immagini, Excel, CSV e Markdown
+
+I file che non sono testo si aprono in un tab con una scheda: tipo, dimensione, data. `invio` li apre con il programma predefinito.
+
+| File | Si apre come | Con `alt+v` |
+|---|---|---|
+| Excel (`.xlsx`, `.xlsm`) | Scheda | Tabella |
+| CSV, TSV | Testo | Tabella |
+| Markdown | Testo | Testo formattato |
+| PDF, immagini, Word, archivi… | Scheda | |
+
+- Tabella: le frecce scelgono la cella, mostrata per intero in basso; `ctrl+c` la copia, `ctrl+f` cerca, `tab` passa al foglio dopo. È in sola lettura; delle formule si vede l'ultimo risultato salvato. Si leggono fino a 50.000 righe per foglio.
+- `alt+v` o `esc` tornano indietro, `invio` apre il file nel suo programma.
+- Script (`.ps1`, `.bat`, `.py`…) si aprono come codice. egg non avvia mai programmi e script: al loro posto apre la cartella che li contiene.
+
+Per i file di testo c'è «File: apri con il programma predefinito» nella palette.
 
 ### Modifiche e commit
 

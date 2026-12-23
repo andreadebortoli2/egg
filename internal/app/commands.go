@@ -88,6 +88,9 @@ func (m *Model) commands() []command {
 		{lang.T("File: elimina"), "", func() tea.Cmd { return m.askDelete(m.currentPath()) }, false},
 		{lang.T("File: salva"), "ctrl+s", act(keymap.Save), false},
 		{lang.T("File: chiudi tab"), "ctrl+w", act(keymap.CloseTab), false},
+		{lang.T("File: apri con il programma predefinito"), "", func() tea.Cmd { return m.openOutside(m.currentPath()) }, false},
+		{lang.T("File: mostra nella cartella"), "", func() tea.Cmd { return m.showOutside(m.currentPath()) }, false},
+		{lang.T("Cambia vista: tabella, Markdown formattato"), "alt+v", act(keymap.OtherView), false},
 		{lang.T("Formatta file"), "alt+shift+f", act(keymap.Format), false},
 		{lang.T("Vai alla definizione"), "f3", act(keymap.Definition), false},
 		{lang.T("Torna indietro dopo un salto"), "shift+f3", act(keymap.Back), false},
@@ -747,6 +750,7 @@ func (m *Model) onFileOp(msg fileOpMsg) tea.Cmd {
 			r, _ := filepath.Rel(msg.from, d.path)
 			d.path = filepath.Join(msg.to, r)
 			d.hlFirst = true // l'estensione può essere cambiata
+			m.baseView(d)
 		}
 	}
 	if msg.to != "" && msg.from == "" && !msg.open {

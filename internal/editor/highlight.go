@@ -38,9 +38,22 @@ func lexerFor(path string) chroma.Lexer {
 }
 
 // Colorize analizza il testo. Va eseguita fuori da Update.
-func Colorize(path string, lines []string) *Highlight {
+func Colorize(path string, lines []string) *Highlight { return colorize(lexerFor(path), lines) }
+
+// ColorizeAs colora un testo di cui si conosce il linguaggio, come i blocchi
+// di codice del Markdown.
+func ColorizeAs(name string, lines []string) *Highlight { return colorize(lexers.Get(name), lines) }
+
+// Spans sono i colori della riga i, nil se non ce ne sono.
+func (h *Highlight) Spans(i int) []Span {
+	if i < len(h.spans) {
+		return h.spans[i]
+	}
+	return nil
+}
+
+func colorize(lx chroma.Lexer, lines []string) *Highlight {
 	h := &Highlight{lines: lines, Lang: "Testo"}
-	lx := lexerFor(path)
 	if lx == nil {
 		return h
 	}

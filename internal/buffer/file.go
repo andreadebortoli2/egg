@@ -36,6 +36,7 @@ type File struct {
 	Lines    []string
 	Format   Format
 	Stamp    Stamp
+	Binary   bool   // non è testo: Lines è vuoto
 	ReadOnly string // motivo della sola lettura, vuoto se modificabile; da tradurre
 }
 
@@ -65,11 +66,35 @@ func Load(path string) (File, error) {
 	return f, err
 }
 
+// Open è come Load, ma accetta anche i file che non sono testo.
+func Open(path string) (File, error) {
+	f, err := Load(path)
+	if err != ErrBinary && err != ErrTooLarge {
+		return f, err
+	}
+	reason := string(ErrBinary)
+	if err == ErrTooLarge {
+		info, err := os.Stat(path)
+		if err != nil {
+			return File{}, err
+		}
+		reason, f.Stamp = string(ErrTooLarge), Stamp{ModTime: info.ModTime(), Size: info.Size()}
+	}
+	return File{Lines: []string{""}, Stamp: f.Stamp, Binary: true, ReadOnly: reason}, nil
+}
+
+// binary riconosce i formati che non sono testo; un PDF e uno zip possono non
+// avere byte nulli all'inizio.
+func binary(data []byte) bool {
+	return bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 ||
+		bytes.HasPrefix(data, []byte("%PDF-")) || bytes.HasPrefix(data, []byte("PK\x03\x04"))
+}
+
 // Decode interpreta il contenuto. Con fine riga misti il file resta LF e i
 // CR rimangono nel testo, così il salvataggio non altera le altre righe.
 func Decode(data []byte) (File, error) {
 	var f File
-	if bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 {
+	if binary(data) {
 		return f, ErrBinary
 	}
 	if len(data) > MaxEditable {
@@ -115,6 +140,9 @@ func Changed(path string, known Stamp) (bool, error) {
 	}
 	if info.ModTime().Equal(known.ModTime) && info.Size() == known.Size {
 		return false, nil
+	}
+	if info.Size() > maxOpen { // troppo grande per confrontarne il contenuto
+		return true, nil
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

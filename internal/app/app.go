@@ -17,6 +17,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/lsp"
 	"github.com/andreadebortoli2/egg/internal/palette"
+	"github.com/andreadebortoli2/egg/internal/preview"
 	"github.com/andreadebortoli2/egg/internal/search"
 	"github.com/andreadebortoli2/egg/internal/shell"
 	"github.com/andreadebortoli2/egg/internal/theme"
@@ -52,6 +53,11 @@ type doc struct {
 	hlHave  uint64
 	hlBusy  bool
 	hlFirst bool
+
+	binary  bool
+	mode    viewMode
+	view    preview.View // prende il posto dell'editor, nil per il testo
+	viewSeq int
 }
 
 func (d *doc) dirty() bool { return d.ed.Buf.Version() != d.saved }
@@ -324,17 +330,19 @@ func (m *Model) askSave(d *doc) {
 func (m *Model) reload(d *doc) tea.Cmd {
 	path := d.path
 	return func() tea.Msg {
-		f, err := buffer.Load(path)
+		f, err := buffer.Open(path)
 		return reloadedMsg{d, f, err}
 	}
 }
 
-func (m *Model) setFile(d *doc, f buffer.File) {
+func (m *Model) setFile(d *doc, f buffer.File) tea.Cmd {
 	d.ed.Buf.Reload(f.Lines)
 	d.format, d.stamp, d.ed.ReadOnly = f.Format, f.Stamp, f.ReadOnly
 	d.saved = d.ed.Buf.Version()
 	d.conflict, d.saveErr, d.missing = false, "", 0
+	d.binary = f.Binary
 	d.ed.Reveal()
+	return m.refreshView(d)
 }
 
 // ---- tab ----
@@ -354,6 +362,9 @@ func (m *Model) open(path string, at *buffer.Sel) tea.Cmd {
 		m.changes = false
 		cmd := m.activate(i)
 		if at != nil {
+			if d := m.docs[i]; !d.binary { // la posizione è nel testo
+				m.baseView(d)
+			}
 			m.docs[i].ed.Buf.Select(at.Anchor, at.Head)
 			m.docs[i].ed.Center()
 		}
@@ -362,7 +373,7 @@ func (m *Model) open(path string, at *buffer.Sel) tea.Cmd {
 	}
 	gen := m.gen
 	return func() tea.Msg {
-		f, err := buffer.Load(path)
+		f, err := buffer.Open(path)
 		return loadedMsg{gen: gen, path: path, file: f, err: err, at: at, activate: true}
 	}
 }
@@ -374,7 +385,7 @@ func (m *Model) activate(i int) tea.Cmd {
 	var cmd tea.Cmd
 	if d := m.doc(); d != nil && i != m.active {
 		cmd = m.save(d, false)
-		d.ed.SetFind("")
+		d.setFind("")
 		m.finding = false
 	}
 	m.active = (i + len(m.docs)) % len(m.docs)
@@ -386,7 +397,8 @@ func (m *Model) activate(i int) tea.Cmd {
 
 func (m *Model) addDoc(path string, f buffer.File) *doc {
 	d := &doc{path: path, ed: editor.New(buffer.New(f.Lines)), format: f.Format, stamp: f.Stamp, hlFirst: true}
-	d.ed.ReadOnly = f.ReadOnly
+	d.ed.ReadOnly, d.binary = f.ReadOnly, f.Binary
+	m.baseView(d)
 	m.docs = append(m.docs, d)
 	return d
 }

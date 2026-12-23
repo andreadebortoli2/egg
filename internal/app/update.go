@@ -13,6 +13,7 @@ import (
 	"github.com/andreadebortoli2/egg/internal/keymap"
 	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/palette"
+	"github.com/andreadebortoli2/egg/internal/preview"
 	"github.com/andreadebortoli2/egg/internal/workspace"
 )
 
@@ -69,7 +70,13 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 			m.fail(lang.T("Chiuso ") + m.rel(msg.d.path) + ": " + msg.err.Error())
 			return nil
 		}
-		m.setFile(msg.d, msg.file)
+		return m.setFile(msg.d, msg.file)
+	case viewMsg:
+		m.onView(msg)
+	case imageMsg:
+		if c, ok := msg.d.view.(*preview.Card); ok && c.Path == msg.path {
+			c.Image = msg.size
+		}
 	case autosaveMsg:
 		if msg.d.ed.Buf.Version() == msg.version && msg.d.saveErr == "" && m.docIndex(msg.d) >= 0 {
 			return m.save(msg.d, false)
@@ -340,7 +347,7 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	if action != keymap.None {
 		return m.do(action)
 	}
-	if keymap.Starts(name) && m.focus == onEditor && !m.changes && m.doc() != nil {
+	if keymap.Starts(name) && m.focus == onEditor && !m.changes && m.doc() != nil && m.doc().view == nil {
 		m.chord, m.comp = name, nil
 		m.lspSeq++ // i suggerimenti in arrivo non servono più
 		return nil
@@ -351,7 +358,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	if m.focus == onSidebar && m.showSidebar {
 		return m.treeKey(name)
 	}
-	if d := m.doc(); d != nil {
+	if d := m.doc(); d != nil && d.view != nil {
+		return m.viewKey(d, name)
+	} else if d != nil {
 		v := d.ed.Buf.Version()
 		if _, blocked := d.ed.Key(k); blocked {
 			m.fail(lang.T("Sola lettura: ") + lang.T(d.ed.ReadOnly))
@@ -424,6 +433,8 @@ func (m *Model) paste(s string) tea.Cmd {
 		m.findInput.Insert(s)
 		m.findChanged()
 	case m.changes || m.focus != onEditor || m.doc() == nil:
+	case m.doc().view != nil:
+		m.viewOnly(m.doc())
 	case m.doc().ed.ReadOnly != "":
 		m.fail(lang.T("Sola lettura: ") + lang.T(m.doc().ed.ReadOnly))
 	default:
@@ -495,6 +506,12 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 	}
 	if d == nil {
 		return nil
+	}
+	if a == keymap.OtherView {
+		return m.otherView(d)
+	}
+	if d.view != nil && a != keymap.CloseTab && a != keymap.Save {
+		return m.viewDo(d, a)
 	}
 	b := d.ed.Buf
 	switch a {
@@ -588,12 +605,14 @@ func (m *Model) findKey(k tea.KeyPressMsg, action keymap.Action) (tea.Cmd, bool)
 	stop := func() {
 		m.finding = false
 		if !m.findDiff { // per il diff ci pensa Update
-			m.doc().ed.SetFind("")
+			m.doc().setFind("")
 		}
 	}
 	next := func(back bool) {
 		if m.findDiff {
 			m.diff.FindNext(back)
+		} else if v := m.doc().view; v != nil {
+			v.FindNext(back)
 		} else {
 			m.doc().ed.FindNext(back)
 		}
@@ -632,7 +651,10 @@ func (m *Model) findChanged() {
 		return
 	}
 	d := m.doc()
-	d.ed.SetFind(m.findInput.Value())
+	d.setFind(m.findInput.Value())
+	if d.view != nil {
+		return
+	}
 	if !d.ed.FindFrom(m.findOrigin, false) {
 		d.ed.Buf.SetCursor(m.findOrigin)
 		d.ed.Center()

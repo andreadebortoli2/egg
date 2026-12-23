@@ -30,6 +30,7 @@ var helpCols = [2][]helpGroup{
 			{"ctrl+n / alt+n", "nuovo file / cartella"},
 			{"ctrl+s / ctrl+w", "salva / chiudi tab"},
 			{"ctrl+shift+g", "modifiche e commit"},
+			{"alt+v", "tabella / formattato"},
 			{"ctrl+ò", "terminale"},
 			{"ctrl+q", "esci"},
 		}},

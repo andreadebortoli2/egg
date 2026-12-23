@@ -37,6 +37,7 @@ const (
 	References
 	NewFile
 	NewFolder
+	OtherView
 	Help
 	Save
 	Quit
@@ -77,6 +78,7 @@ var keys = map[string]Action{
 	"alt+shift+down": CopyDown,
 	"ctrl+n":         NewFile,
 	"alt+n":          NewFolder,
+	"alt+v":          OtherView,
 }
 
 func Lookup(key string) Action { return keys[key] }

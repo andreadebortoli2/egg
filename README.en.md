@@ -188,6 +188,7 @@ All the others:
 |---|---|
 | `alt+c`, `alt+w` | In the `%` search: match case, whole words only (or click them) |
 | `ctrl+n`, `alt+n` | New file, new folder |
+| `alt+v` | Switch view: table for CSV and Excel, formatted text for Markdown |
 | `alt+up`, `alt+down` | Move the selected line or lines |
 | `alt+shift+down` | Copy the selected line or lines below |
 | `alt+shift+f` | Format the file |
@@ -216,6 +217,23 @@ While the `f12` terminal is open, Windows Terminal uses `alt+down` to move to th
 ### File tree
 
 In the tree: `enter` opens, `n` creates a file, `N` a folder, `r` or `f2` renames, `del` moves to the Recycle Bin.
+
+### PDF, images, Excel, CSV and Markdown
+
+Files that aren't text open in a tab with an info card: type, size, date. `enter` opens them with the default program.
+
+| File | Opens as | With `alt+v` |
+|---|---|---|
+| Excel (`.xlsx`, `.xlsm`) | Info card | Table |
+| CSV, TSV | Text | Table |
+| Markdown | Text | Formatted text |
+| PDF, images, Word, archives… | Info card | |
+
+- Table: the arrows choose a cell, shown in full at the bottom; `ctrl+c` copies it, `ctrl+f` searches, `tab` goes to the next sheet. It is read-only; for formulas you see the last saved result. Up to 50,000 rows per sheet are read.
+- `alt+v` or `esc` goes back, `enter` opens the file in its own program.
+- Scripts (`.ps1`, `.bat`, `.py`…) open as code. egg never runs programs or scripts: it opens the folder that contains them instead.
+
+For text files there is "File: open with default program" in the palette.
 
 ### Changes and commits
 
