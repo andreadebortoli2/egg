@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/launch"
 	"github.com/andreadebortoli2/egg/internal/theme"
@@ -122,10 +123,10 @@ func (c *Card) Lines(w, h int, _ bool) []string {
 	return out
 }
 
-func (*Card) Key(string) bool              { return false }
-func (*Card) Click(int, int)               {}
-func (*Card) Scroll(int, int)              {}
-func (*Card) SetFind(string)               {}
-func (*Card) FindNext(bool)                {}
-func (*Card) FindCount() (cur, total int)  { return 0, 0 }
-func (*Card) Status() (left, right string) { return "", "" }
+func (*Card) Key(string) bool                    { return false }
+func (*Card) Click(int, int)                     {}
+func (*Card) Scroll(int, int)                    {}
+func (*Card) SetFind(string, buffer.FindOptions) {}
+func (*Card) FindNext(bool)                      {}
+func (*Card) FindCount() (cur, total int)        { return 0, 0 }
+func (*Card) Status() (left, right string)       { return "", "" }

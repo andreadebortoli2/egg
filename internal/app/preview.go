@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/keymap"
 	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/launch"
@@ -42,12 +43,12 @@ var (
 	launchShow = launch.Show
 )
 
-func (d *doc) setFind(q string) {
+func (d *doc) setFind(q string, opt buffer.FindOptions) {
 	if d.view != nil {
-		d.view.SetFind(q)
+		d.view.SetFind(q, opt)
 		return
 	}
-	d.ed.SetFind(q)
+	d.ed.SetFind(q, opt)
 }
 
 // other è la vista alternativa di un file, asText se non c'è.
@@ -156,7 +157,7 @@ func (m *Model) onView(msg viewMsg) {
 	}
 	if d == m.doc() && d.mode != msg.mode && m.finding && !m.findDiff {
 		m.finding = false
-		d.ed.SetFind("")
+		d.ed.SetFind("", buffer.FindOptions{})
 	}
 	d.mode, d.view = msg.mode, msg.view
 }

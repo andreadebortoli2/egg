@@ -54,6 +54,8 @@ type doc struct {
 	hlBusy  bool
 	hlFirst bool
 
+	base gitBase
+
 	binary  bool
 	mode    viewMode
 	view    preview.View // prende il posto dell'editor, nil per il testo
@@ -86,6 +88,8 @@ type overlay struct {
 	change func(string) tea.Cmd
 	key    func(string) (tea.Cmd, bool)
 	cancel context.CancelFunc
+
+	folders bool // è l'elenco delle cartelle da aprire
 }
 
 type Model struct {
@@ -110,9 +114,10 @@ type Model struct {
 	diffSeq     int
 	logSeq      int
 	logBusy     bool
-	logMore     bool     // ci sono altri commit da leggere
-	logHead     string   // commit a cui è aggiornata la cronologia
-	files       []string // ultimo elenco per ctrl+p
+	logMore     bool       // ci sono altri commit da leggere
+	logHead     string     // commit a cui è aggiornata la cronologia
+	files       []string   // ultimo elenco per ctrl+p
+	folders     foldersMsg // ultime cartelle trovate per ctrl+o
 
 	overlay *overlay
 	seq     int // numera le ricerche della palette
@@ -155,6 +160,10 @@ type Model struct {
 	jumps     []jump // da dove si è saltati
 
 	drag      dragKind
+	side      int       // larghezza scelta per la colonna laterale, 0 automatica
+	sideGrab  [2]int    // dove si è preso il bordo e quanto era larga la colonna
+	sideClick time.Time // ultimo clic sul bordo
+	findBtn   [2][2]int // colonne dei filtri nella barra di ricerca
 	lastClick time.Time
 	lastPos   buffer.Pos
 
@@ -166,6 +175,7 @@ type dragKind int
 const (
 	noDrag dragKind = iota
 	dragText
+	dragSide
 )
 
 // New prepara egg sulla cartella root; file, se non vuoto, viene aperto subito.
@@ -173,7 +183,7 @@ func New(root, file, stateFile string) *Model {
 	s, _ := workspace.Load(stateFile) // un errore lo segnala poi loadState
 	theme.Use(s.Theme)
 	lang.Use(s.Lang)
-	return &Model{root: root, openFile: file, stateFile: stateFile, noIcons: s.NoIcons, w: 80, h: 24,
+	return &Model{root: root, openFile: file, stateFile: stateFile, noIcons: s.NoIcons, side: s.Side, w: 80, h: 24,
 		showSidebar: true, focused: true, tree: tree.New(), diff: &diffview.View{}, focus: onSidebar}
 }
 
@@ -385,7 +395,7 @@ func (m *Model) activate(i int) tea.Cmd {
 	var cmd tea.Cmd
 	if d := m.doc(); d != nil && i != m.active {
 		cmd = m.save(d, false)
-		d.setFind("")
+		d.setFind("", buffer.FindOptions{})
 		m.finding = false
 	}
 	m.active = (i + len(m.docs)) % len(m.docs)

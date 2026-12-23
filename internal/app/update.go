@@ -25,7 +25,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	m.layout()
 	m.syncLSP()
-	return m, tea.Batch(cmd, m.watch())
+	return m, tea.Batch(cmd, m.watch(), m.trackMarks())
 }
 
 func (m *Model) handle(msg tea.Msg) tea.Cmd {
@@ -44,7 +44,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	case tea.MouseMotionMsg:
 		m.onDrag(tea.Mouse(msg))
 	case tea.MouseReleaseMsg:
-		m.drag = noDrag
+		return m.onRelease()
 	case tea.MouseWheelMsg:
 		return m.onWheel(tea.Mouse(msg))
 	case tea.FocusMsg:
@@ -81,6 +81,12 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		if msg.d.ed.Buf.Version() == msg.version && msg.d.saveErr == "" && m.docIndex(msg.d) >= 0 {
 			return m.save(msg.d, false)
 		}
+	case baseMsg:
+		m.onBase(msg)
+	case marksTickMsg:
+		return m.compare(msg.d)
+	case marksMsg:
+		m.onMarks(msg)
 	case hlTickMsg:
 		if msg.d.ed.Buf.Version() == msg.version {
 			m.pushText(msg.d)
@@ -140,6 +146,8 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 			m.overlay.Note = msg.note
 			m.overlay.SetItems(msg.items)
 		}
+	case foldersMsg:
+		m.onFolders(msg)
 	case filesMsg:
 		m.onFiles(msg)
 	case searchTickMsg:
@@ -454,7 +462,7 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 	d := m.doc()
 	switch a {
 	case keymap.OpenRepo:
-		return m.pickRepo()
+		return m.pickFolder()
 	case keymap.Palette:
 		return m.openPalette("")
 	case keymap.Terminal:
@@ -540,7 +548,7 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		m.findOrigin, _ = b.Primary().Range()
 		m.findInput = palette.NewInput(text)
 		m.findInput.SelectAll()
-		d.ed.SetFind(text)
+		d.ed.SetFind(text, buffer.FindOptions(m.searchOpt))
 		return nil
 	}
 	if m.changes || m.focus != onEditor {
@@ -610,7 +618,7 @@ func (m *Model) findKey(k tea.KeyPressMsg, action keymap.Action) (tea.Cmd, bool)
 	stop := func() {
 		m.finding = false
 		if !m.findDiff { // per il diff ci pensa Update
-			m.doc().setFind("")
+			m.doc().setFind("", buffer.FindOptions{})
 		}
 	}
 	next := func(back bool) {
@@ -638,6 +646,10 @@ func (m *Model) findKey(k tea.KeyPressMsg, action keymap.Action) (tea.Cmd, bool)
 	switch k.String() {
 	case "esc":
 		stop()
+	case keyCase:
+		m.toggleFind(0)
+	case keyWord:
+		m.toggleFind(1)
 	case "enter", "down":
 		next(false)
 	case "shift+enter", "up":
@@ -650,13 +662,25 @@ func (m *Model) findKey(k tea.KeyPressMsg, action keymap.Action) (tea.Cmd, bool)
 	return nil, true
 }
 
+// toggleFind cambia un filtro, 0 maiuscole e 1 parola intera; vale anche per
+// la ricerca nella repo.
+func (m *Model) toggleFind(i int) {
+	if i == 0 {
+		m.searchOpt.Case = !m.searchOpt.Case
+	} else {
+		m.searchOpt.Word = !m.searchOpt.Word
+	}
+	m.findChanged()
+}
+
 func (m *Model) findChanged() {
+	opt := buffer.FindOptions(m.searchOpt)
 	if m.findDiff {
-		m.diff.SetFind(m.findInput.Value())
+		m.diff.SetFind(m.findInput.Value(), opt)
 		return
 	}
 	d := m.doc()
-	d.setFind(m.findInput.Value())
+	d.setFind(m.findInput.Value(), opt)
 	if d.view != nil {
 		return
 	}

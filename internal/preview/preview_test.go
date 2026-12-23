@@ -11,6 +11,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/xuri/excelize/v2"
+
+	"github.com/andreadebortoli2/egg/internal/buffer"
 )
 
 func shot(v View, w, h int) string {
@@ -58,7 +60,7 @@ func TestSeparatori(t *testing.T) {
 		}
 		fits(t, tb)
 		tb.Key("down")
-		tb.SetFind("x")
+		tb.SetFind("x", buffer.FindOptions{})
 		tb.FindNext(true)
 		tb.Status()
 	}
@@ -108,7 +110,7 @@ func TestExcel(t *testing.T) {
 		t.Fatal(s)
 	}
 	tb.Key("ctrl+home")
-	tb.SetFind("articolo 15")
+	tb.SetFind("articolo 15", buffer.FindOptions{})
 	if c, n := tb.FindCount(); c != 1 || n != 10 || tb.Cell() != "Articolo 150" {
 		t.Fatal(c, n, tb.Cell())
 	}
@@ -216,7 +218,7 @@ func TestMarkdown(t *testing.T) {
 		t.Log("\n" + s)
 	}
 	shot(p, 60, 10)
-	p.SetFind("fine")
+	p.SetFind("fine", buffer.FindOptions{})
 	if c, n := p.FindCount(); c != 1 || n != 1 || !strings.Contains(shot(p, 60, 10), "fine") {
 		t.Fatal(c, n)
 	}
@@ -238,7 +240,7 @@ func FuzzMarkdown(f *testing.F) {
 		if err != nil {
 			return
 		}
-		p.SetFind("a")
+		p.SetFind("a", buffer.FindOptions{})
 		for _, l := range p.Lines(w, 5, true) {
 			if n := ansi.StringWidth(l); n != w {
 				t.Fatal(n, w)

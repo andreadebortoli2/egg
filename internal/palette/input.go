@@ -21,6 +21,12 @@ func NewInput(s string) Input {
 
 func (i Input) Value() string { return i.buf.String() }
 
+// AtEnd dice se il cursore è in fondo, senza niente di selezionato.
+func (i Input) AtEnd() bool {
+	s := i.buf.Primary()
+	return s.Empty() && s.Head.Col == len(i.Value())
+}
+
 func (i Input) SelectAll() { i.buf.SelectAll() }
 
 func (i Input) Insert(s string) {

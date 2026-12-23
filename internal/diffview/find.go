@@ -3,7 +3,6 @@ package diffview
 import (
 	"sort"
 	"strings"
-	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -15,6 +14,7 @@ import (
 // finder è la ricerca nel diff, con le stesse regole di quella dell'editor.
 type finder struct {
 	text    string
+	opt     buffer.FindOptions
 	matches []buffer.Match // posizioni nel testo mostrato
 	hit     int            // occorrenza scelta, -1 se nessuna
 	origin  int            // riga da cui si è cominciato
@@ -31,8 +31,8 @@ func (v *View) StartFind() {
 func (v *View) StopFind() { v.find = finder{hit: -1} }
 
 // SetFind cerca q dalla riga di partenza; se non c'è ci torna.
-func (v *View) SetFind(q string) {
-	v.find.text, v.find.hit = q, -1
+func (v *View) SetFind(q string, opt buffer.FindOptions) {
+	v.find.text, v.find.opt, v.find.hit = q, opt, -1
 	v.search()
 	if !v.findFrom(v.find.origin) {
 		v.cur = v.find.origin
@@ -55,7 +55,7 @@ func (v *View) search() {
 	for i, l := range v.lines {
 		lines[i] = shown(l)
 	}
-	f.matches = buffer.New(lines).FindAll(f.text, !strings.ContainsFunc(f.text, unicode.IsUpper))
+	f.matches = buffer.New(lines).Find(f.text, f.opt)
 	if col < 0 {
 		return
 	}

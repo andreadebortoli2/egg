@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/editor"
 	"github.com/andreadebortoli2/egg/internal/git"
 	"github.com/andreadebortoli2/egg/internal/lang"
@@ -44,7 +45,7 @@ func (m *Model) openChanges(commits bool, history string) tea.Cmd {
 		log = m.setHistory(history)
 	}
 	if d := m.doc(); d != nil {
-		d.ed.SetFind("")
+		d.ed.SetFind("", buffer.FindOptions{})
 		for _, f := range m.st.Files {
 			if workspace.SamePath(m.gitPath(f), d.path) {
 				m.diff.Select(f.Path)

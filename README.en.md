@@ -174,7 +174,7 @@ The main ones:
 | Key | Action |
 |---|---|
 | `f10` | Basic commands (or click `f10 help` at the top right) |
-| `ctrl+o` | Open a recent repo or a path |
+| `ctrl+o` | Open a folder: recent, found by name or from a path |
 | `ctrl+p` | Find a file; `>` commands; `%` text in the repo (except files ignored by git, such as `.env`) |
 | `f12`, `ctrl+ò` | Open the terminal in the repo; again to close it |
 | `ctrl+f`, `ctrl+g` | Find, go to line |
@@ -186,7 +186,7 @@ All the others:
 
 | Key | Action |
 |---|---|
-| `alt+c`, `alt+w` | In the `%` search: match case, whole words only (or click them) |
+| `alt+c`, `alt+w` | In `ctrl+f` and the `%` search: match case, whole words only (or click them) |
 | `ctrl+n`, `alt+n` | New file, new folder |
 | `alt+v` | Switch view: table for CSV and Excel, formatted text for Markdown |
 | `alt+up`, `alt+down` | Move the selected line or lines |
@@ -213,6 +213,24 @@ You can also close tabs by clicking the `×` or with the middle button, and the 
 While the `f12` terminal is open, Windows Terminal uses `alt+down` to move to that panel and `alt+shift+down` to resize it. The line commands are still available in the palette.
 
 `ctrl+shift+l` and `ctrl+shift+g` need a terminal that tells these keys apart, such as Windows Terminal 1.25. Otherwise the same actions are in the palette.
+
+### Opening a folder
+
+`ctrl+o` lists recent folders and, fainter, the others found on the PC: in your user folder, up to 5 levels deep, and next to the recent ones. The `git` mark shows repositories, which count as a single folder.
+
+- Type part of the name to filter, `enter` opens.
+- `tab` enters the chosen folder and shows the ones inside, `shift+tab` goes back up. For another drive type for example `D:\`.
+- `del` or the `×` remove a folder from the recent ones. Nothing changes on disk.
+
+### Column width
+
+Drag the border between the left column and the content with the mouse. A double click on the border restores the automatic width. egg remembers the choice.
+
+### Changed lines and blocks
+
+Next to the line number a green line marks lines added or changed since the last commit, a small red dash the point where some are missing. Files not yet in a commit have no marks.
+
+The grey vertical line in the code joins the lines of the block the cursor is in.
 
 ### File tree
 

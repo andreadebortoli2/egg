@@ -3,7 +3,6 @@ package preview
 import (
 	"fmt"
 	"strings"
-	"unicode"
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/theme"
@@ -22,6 +21,7 @@ type Page struct {
 	w, h  int
 
 	find    string
+	opt     buffer.FindOptions
 	origin  int
 	matches []buffer.Match
 	hit     int
@@ -51,7 +51,7 @@ func (p *Page) layout(w int) {
 func (p *Page) Keep(old *Page) {
 	p.top, p.h = old.top, old.h
 	if old.find != "" {
-		p.find, p.origin = old.find, old.origin
+		p.find, p.opt, p.origin = old.find, old.opt, old.origin
 		p.match()
 		p.hit = clamp(old.hit, 0, max(0, len(p.matches)-1))
 	}
@@ -154,15 +154,15 @@ func (p *Page) match() {
 	for i, l := range p.lines {
 		ls[i] = l.plain()
 	}
-	p.matches = buffer.New(ls).FindAll(p.find, !strings.ContainsFunc(p.find, unicode.IsUpper))
+	p.matches = buffer.New(ls).Find(p.find, p.opt)
 	p.hit = clamp(p.hit, 0, max(0, len(p.matches)-1))
 }
 
-func (p *Page) SetFind(q string) {
+func (p *Page) SetFind(q string, opt buffer.FindOptions) {
 	if p.find == "" {
 		p.origin = p.top
 	}
-	p.find, p.hit = q, 0
+	p.find, p.opt, p.hit = q, opt, 0
 	p.match()
 	for i, m := range p.matches {
 		if m.Start.Line >= p.origin {

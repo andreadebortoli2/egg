@@ -123,7 +123,7 @@ func (v *View) set(what string, d git.Diff, detail *git.Detail, err error) {
 	}
 	if other && v.find.text != "" { // si cercava già mentre arrivava
 		v.find.origin = 0
-		v.SetFind(v.find.text)
+		v.SetFind(v.find.text, v.find.opt)
 	} else {
 		v.search()
 	}

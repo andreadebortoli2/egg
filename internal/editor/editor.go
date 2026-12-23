@@ -30,6 +30,11 @@ type Editor struct {
 	matches     []buffer.Match
 	matchesFor  string
 	matchesVers uint64
+	findOpt     buffer.FindOptions
+	matchesOpt  buffer.FindOptions
+
+	marks []buffer.Mark // righe modificate
+	guide guide
 }
 
 func New(b *buffer.Buffer) *Editor {
@@ -187,16 +192,15 @@ func (e *Editor) Cursor() (x, y int, ok bool) {
 // ---- ricerca ----
 
 // SetFind imposta il testo da evidenziare; vuoto spegne la ricerca.
-func (e *Editor) SetFind(q string) { e.find = q }
+func (e *Editor) SetFind(q string, opt buffer.FindOptions) { e.find, e.findOpt = q, opt }
 
 func (e *Editor) findMatches() []buffer.Match {
 	if e.find == "" {
 		return nil
 	}
-	if e.matchesFor != e.find || e.matchesVers != e.Buf.Version() || e.matches == nil {
-		fold := !strings.ContainsFunc(e.find, unicode.IsUpper)
-		e.matches = e.Buf.FindAll(e.find, fold)
-		e.matchesFor, e.matchesVers = e.find, e.Buf.Version()
+	if e.matchesFor != e.find || e.matchesOpt != e.findOpt || e.matchesVers != e.Buf.Version() || e.matches == nil {
+		e.matches = e.Buf.Find(e.find, e.findOpt)
+		e.matchesFor, e.matchesOpt, e.matchesVers = e.find, e.findOpt, e.Buf.Version()
 	}
 	return e.matches
 }
@@ -253,6 +257,7 @@ func (e *Editor) View() []string {
 	first := buffer.Pos{Line: e.top}
 	si := sort.Search(len(sels), func(i int) bool { _, end := sels[i].Range(); return !end.Before(first) })
 	mi := sort.Search(len(matches), func(i int) bool { return !matches[i].End.Before(first) })
+	g := e.currentGuide()
 	var sb strings.Builder
 	for y := range out {
 		sb.Reset()
@@ -269,14 +274,15 @@ func (e *Editor) View() []string {
 			numColor = ds[0].Color()
 		}
 		sb.WriteString(theme.SGR(numColor, theme.Bg, false))
-		fmt.Fprintf(&sb, "%*d  ", gw-2, l+1)
-		e.drawLine(&sb, l, tw, sels, matches, &si, &mi)
+		fmt.Fprintf(&sb, "%*d", gw-2, l+1)
+		sb.WriteString(e.markAt(l, head) + " ")
+		e.drawLine(&sb, l, tw, g.at(l), sels, matches, &si, &mi)
 		out[y] = sb.String()
 	}
 	return out
 }
 
-func (e *Editor) drawLine(sb *strings.Builder, l, tw int, sels []buffer.Sel, matches []buffer.Match, si, mi *int) {
+func (e *Editor) drawLine(sb *strings.Builder, l, tw, guide int, sels []buffer.Sel, matches []buffer.Match, si, mi *int) {
 	s := e.Buf.Line(l)
 	spans := e.HL.at(l, e.Buf.LineCount(), s)
 	diags := e.DiagsAt(l)
@@ -345,6 +351,7 @@ func (e *Editor) drawLine(sb *strings.Builder, l, tw int, sels []buffer.Sel, mat
 			fg = spans[sp].Color
 		}
 		text := s[i : i+n]
+		blank := text == " " || text == "\t"
 		switch r, _ := utf8.DecodeRuneInString(text); {
 		case r == '\t' || x < 0: // tab, o carattere largo tagliato a sinistra
 			text = strings.Repeat(" ", min(w, x+w))
@@ -352,6 +359,10 @@ func (e *Editor) drawLine(sb *strings.Builder, l, tw int, sels []buffer.Sel, mat
 			text, fg = string(0x2400+r), theme.Red
 		case r == 0x7f || r >= 0x80 && !unicode.IsPrint(r) && r != 0xa0:
 			text, fg = "·"+strings.Repeat(" ", w-1), theme.Red
+		}
+		if blank && guide >= v && guide < v+w && guide >= e.left {
+			at := guide - max(v, e.left)
+			text, fg = text[:at]+"│"+text[at+1:], theme.Line
 		}
 		st := paint(fg, buffer.Pos{Line: l, Col: i})
 		for _, d := range diags {
@@ -367,8 +378,16 @@ func (e *Editor) drawLine(sb *strings.Builder, l, tw int, sels []buffer.Sel, mat
 	x := max(0, v-e.left)
 	if x < tw && v >= e.left {
 		// una cella dopo la fine: mostra il cursore o l'a capo selezionato
-		put(paint(theme.Fg, buffer.Pos{Line: l, Col: len(s)}), " ")
+		if v == guide {
+			put(paint(theme.Line, buffer.Pos{Line: l, Col: len(s)}), "│")
+		} else {
+			put(paint(theme.Fg, buffer.Pos{Line: l, Col: len(s)}), " ")
+		}
 		x++
+	}
+	if at := guide - e.left; at >= x && at < tw { // riga vuota dentro il blocco
+		put(style{theme.Line, theme.Bg, 0}, strings.Repeat(" ", at-x)+"│")
+		x = at + 1
 	}
 	if x < tw {
 		put(style{theme.Fg, theme.Bg, 0}, strings.Repeat(" ", tw-x))

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/andreadebortoli2/egg/internal/buffer"
 )
 
 // View è ciò che occupa il posto dell'editor.
@@ -14,7 +16,7 @@ type View interface {
 	Key(name string) bool
 	Click(x, y int)
 	Scroll(dy, dx int)
-	SetFind(q string)
+	SetFind(q string, opt buffer.FindOptions)
 	FindNext(back bool)
 	FindCount() (cur, total int)
 	Status() (left, right string)

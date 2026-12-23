@@ -66,6 +66,7 @@ func TestSchedaTabellaMarkdown(t *testing.T) {
 	h.see("mela")
 	h.keys("ctrl+f")
 	h.typ("MEL")
+	h.keys("alt+c")
 	h.see("0/0")
 	h.keys("backspace", "backspace", "backspace")
 	h.typ("mel")

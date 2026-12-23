@@ -62,7 +62,7 @@ type command struct {
 func (m *Model) commands() []command {
 	act := func(a keymap.Action) func() tea.Cmd { return func() tea.Cmd { return m.do(a) } }
 	return []command{
-		{lang.T("Apri cartella o repository"), "ctrl+o", act(keymap.OpenRepo), false},
+		{lang.T("Apri cartella"), "ctrl+o", act(keymap.OpenRepo), false},
 		{lang.T("Apri o chiudi terminale nella repo"), lang.T("ctrl+ò"), act(keymap.Terminal), false},
 		{lang.T("Cerca testo nella repo"), "ctrl+p %", func() tea.Cmd { return m.openPalette("%") }, false},
 		{lang.T("Git: modifiche (diff)"), "ctrl+shift+g", act(keymap.Changes), true},
@@ -356,55 +356,6 @@ func looksLikePath(s string) bool {
 	return strings.ContainsAny(s, `/\`) || strings.HasPrefix(s, "~") || strings.HasPrefix(s, ".") || filepath.VolumeName(s) != ""
 }
 
-func (m *Model) pickRepo() tea.Cmd {
-	p := palette.New(lang.T("Apri repository"), "")
-	p.Hint = lang.T("filtra le recenti o scrivi un percorso (tab completa, canc toglie dall'elenco)")
-	recent := func() []palette.Item {
-		var items []palette.Item
-		for _, r := range m.state.Repos {
-			if r.Path != m.root {
-				items = append(items, palette.Item{Label: filepath.Base(r.Path), Detail: r.Path, Value: r.Path})
-			}
-		}
-		return items
-	}
-	o := m.show(p, func(it palette.Item, ok bool) tea.Cmd {
-		if ok {
-			return m.openRepo(it.Value.(string))
-		}
-		m.fail(lang.T("Cartella non trovata"))
-		return nil
-	})
-	p.SetItems(recent())
-	if len(m.state.Repos) < 2 {
-		p.Note = lang.T("Nessun'altra repo recente: scrivi un percorso")
-	}
-	o.change = func(s string) tea.Cmd {
-		m.seq++
-		p.Note = ""
-		p.Unfiltered = looksLikePath(s)
-		if !p.Unfiltered {
-			p.SetItems(recent())
-			return nil
-		}
-		seq, root := m.seq, m.root
-		return func() tea.Msg { return itemsMsg{seq, completeDir(root, s), ""} }
-	}
-	o.key = func(k string) (tea.Cmd, bool) {
-		it, ok := p.Selected()
-		switch {
-		case k == "tab" && ok:
-			sep := string(filepath.Separator)
-			p.Input = palette.NewInput(strings.TrimSuffix(it.Value.(string), sep) + sep)
-			return o.change(p.Input.Value()), true
-		case k == "delete" && ok && p.Input.Value() == "":
-			return m.forget(it.Value.(string)), true
-		}
-		return nil, k == "tab"
-	}
-	return nil
-}
-
 // completeDir propone la cartella scritta e quelle che iniziano allo stesso modo.
 func completeDir(root, s string) []palette.Item {
 	full := expandHome(s)
@@ -417,7 +368,7 @@ func completeDir(root, s string) []palette.Item {
 	var items []palette.Item
 	if info, err := os.Stat(full); err == nil && info.IsDir() {
 		c := filepath.Clean(full)
-		items = append(items, palette.Item{Label: lang.T("Apri ") + c, Value: c})
+		items = append(items, palette.Item{Label: lang.T("Apri ") + c, Value: c, Badge: gitBadge(workspace.IsRepo(c))})
 	}
 	dir, prefix := filepath.Split(full)
 	list, _ := os.ReadDir(dir)
@@ -432,7 +383,7 @@ func completeDir(root, s string) []palette.Item {
 		if len(items) > 0 && items[0].Value == p {
 			continue
 		}
-		items = append(items, palette.Item{Label: e.Name(), Detail: p, Value: p})
+		items = append(items, palette.Item{Label: e.Name(), Detail: p, Value: p, Badge: gitBadge(workspace.IsRepo(p))})
 	}
 	return items
 }

@@ -174,7 +174,7 @@ Le principali:
 | Tasto | Azione |
 |---|---|
 | `f10` | Comandi base (anche con un clic su `f10 aiuto` in alto a destra) |
-| `ctrl+o` | Apri una repo recente o un percorso |
+| `ctrl+o` | Apri una cartella: recente, cercata per nome o da un percorso |
 | `ctrl+p` | Cerca un file; `>` comandi; `%` testo nella repo (esclusi i file ignorati da git, come `.env`) |
 | `ctrl+ò`, `f12` | Apri il terminale nella repo; di nuovo per chiuderlo |
 | `ctrl+f`, `ctrl+g` | Trova, vai alla riga |
@@ -186,7 +186,7 @@ Tutte le altre:
 
 | Tasto | Azione |
 |---|---|
-| `alt+c`, `alt+w` | Nella ricerca `%`: distingui maiuscole/minuscole, solo parole intere (anche con un clic) |
+| `alt+c`, `alt+w` | In `ctrl+f` e nella ricerca `%`: distingui maiuscole/minuscole, solo parole intere (anche con un clic) |
 | `ctrl+n`, `alt+n` | Nuovo file, nuova cartella |
 | `alt+v` | Cambia vista: tabella per CSV ed Excel, testo formattato per il Markdown |
 | `alt+su`, `alt+giù` | Sposta la riga o le righe selezionate |
@@ -213,6 +213,24 @@ I tab si chiudono anche con un clic sulla `×` o con il tasto centrale; il termi
 Con il terminale di `ctrl+ò` aperto, Windows Terminal usa `alt+giù` per passare a quel pannello e `alt+shift+giù` per ridimensionarlo. In quel caso i comandi sulle righe restano nella palette.
 
 `ctrl+shift+l` e `ctrl+shift+g` richiedono un terminale che distingua questi tasti, come Windows Terminal 1.25. Altrimenti le stesse azioni sono nella palette.
+
+### Aprire una cartella
+
+`ctrl+o` elenca le cartelle recenti e, più tenui, le altre trovate sul PC: nella cartella utente, fino a 5 livelli, e accanto alle recenti. Il segno `git` indica le repository, che contano come una cartella sola.
+
+- Scrivi parte del nome per filtrarle, `invio` apre.
+- `tab` entra nella cartella scelta e mostra quelle dentro, `maiusc+tab` torna a quella sopra. Per un altro disco scrivi per esempio `D:\`.
+- `canc` o la `×` tolgono una cartella dalle recenti. Sul disco non cambia nulla.
+
+### Larghezza delle colonne
+
+Trascina con il mouse il bordo tra la colonna di sinistra e il contenuto. Un doppio clic sul bordo riporta la larghezza automatica. egg ricorda la scelta.
+
+### Righe modificate e blocchi
+
+Accanto al numero di riga una linea verde segna le righe nuove o cambiate rispetto all'ultimo commit, un trattino rosso il punto in cui ne mancano. I file non ancora in un commit non hanno segni.
+
+La linea verticale grigia nel codice unisce le righe del blocco in cui si trova il cursore.
 
 ### Albero dei file
 

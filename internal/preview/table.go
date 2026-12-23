@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
@@ -34,6 +34,7 @@ type Table struct {
 	xs        [][3]int // colonne disegnate: da, a, indice
 
 	find   string
+	opt    buffer.FindOptions
 	origin cellPos
 	hits   []cellPos
 	hit    int
@@ -78,7 +79,7 @@ func (t *Table) Keep(old *Table) {
 	t.cur = cellPos{clamp(t.cur.row, 0, max(0, len(t.rows)-1)), clamp(t.cur.col, 0, max(0, t.cols-1))}
 	t.Scroll(0, 0)
 	if old.find != "" {
-		t.search(old.find)
+		t.search(old.find, old.opt)
 	}
 }
 
@@ -351,18 +352,20 @@ func (t *Table) Status() (left, right string) {
 	return ColumnName(t.cur.col) + strconv.Itoa(t.cur.row+1) + "  " + t.Cell(), right
 }
 
-func (t *Table) search(q string) {
-	t.find, t.hits, t.hit = q, nil, -1
+func (t *Table) search(q string, opt buffer.FindOptions) {
+	t.find, t.opt, t.hits, t.hit = q, opt, nil, -1
 	if q == "" {
 		return
 	}
-	fold := !strings.ContainsFunc(q, unicode.IsUpper) // come nell'editor
+	if !opt.Case {
+		q = strings.ToLower(q)
+	}
 	for i, r := range t.rows {
 		for j, s := range r {
-			if fold {
+			if !opt.Case {
 				s = strings.ToLower(s)
 			}
-			if strings.Contains(s, q) {
+			if contains(s, q, opt.Word) {
 				if p := (cellPos{i, j}); p == t.cur {
 					t.hit = len(t.hits)
 				}
@@ -372,11 +375,25 @@ func (t *Table) search(q string) {
 	}
 }
 
-func (t *Table) SetFind(q string) {
+func contains(s, q string, word bool) bool {
+	for from := 0; ; {
+		i := strings.Index(s[from:], q)
+		if i < 0 {
+			return false
+		}
+		i += from
+		if !word || buffer.WholeWord(s, i, i+len(q)) {
+			return true
+		}
+		from = i + len(q)
+	}
+}
+
+func (t *Table) SetFind(q string, opt buffer.FindOptions) {
 	if t.find == "" {
 		t.origin = t.cur
 	}
-	t.search(q)
+	t.search(q, opt)
 	if q == "" || len(t.hits) == 0 {
 		return
 	}

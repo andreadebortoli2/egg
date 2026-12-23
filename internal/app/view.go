@@ -11,8 +11,10 @@ import (
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
 	"github.com/andreadebortoli2/egg/internal/lang"
+	"github.com/andreadebortoli2/egg/internal/search"
 	"github.com/andreadebortoli2/egg/internal/theme"
 	"github.com/andreadebortoli2/egg/internal/welcome"
+	"github.com/andreadebortoli2/egg/internal/workspace"
 )
 
 // Righe dello schermo: 0 intestazione, 1 bordo con i tab, 2..h-3 corpo, h-2
@@ -26,7 +28,19 @@ func (m *Model) sideW() int {
 	if !m.showSidebar {
 		return 0
 	}
+	if m.side > 0 {
+		return clampSide(m.side, m.w)
+	}
 	return min(max(20, m.w/4), 40, max(1, m.w-20))
+}
+
+// clampSide lascia posto sia alla colonna laterale sia al contenuto.
+func clampSide(side, w int) int { return min(max(side, 14), max(1, w-26)) }
+
+// onBorder dice se una colonna dello schermo è il bordo che si trascina.
+func (m *Model) onBorder(x int) bool {
+	s := m.sideW()
+	return s > 0 && (x == s+1 || x == s+2)
 }
 
 // mainX è la colonna dove inizia l'editor, dentro il suo bordo.
@@ -314,6 +328,19 @@ func (m *Model) tabBar(on bool) string {
 	return ansi.Cut(sb.String(), off, off+w)
 }
 
+// findToggles disegna i filtri della ricerca: «  [x] nome tasto» per ognuno.
+func findToggles(names [2]string, opt search.Options) string {
+	var sb strings.Builder
+	for i, on := range []bool{opt.Case, opt.Word} {
+		c, box := theme.Dim, "  [ ] "
+		if on {
+			c, box = theme.Accent, "  [x] "
+		}
+		sb.WriteString(theme.SGR(c, theme.Raised, on) + box + names[i] + " " + [2]string{keyCase, keyWord}[i])
+	}
+	return sb.String()
+}
+
 // status disegna l'ultima riga e indica la colonna del cursore di ricerca.
 func (m *Model) status() (string, int) {
 	bg := theme.Raised
@@ -328,10 +355,25 @@ func (m *Model) status() (string, int) {
 			}
 		}
 		cur, total := count()
-		right := fmt.Sprintf(lang.T(" %d/%d  invio ↓  maiusc+invio ↑  esc "), cur, total)
-		iw := max(5, m.w-len(label)-ansi.StringWidth(right))
+		keys := lang.T("  invio ↓  maiusc+invio ↑  esc ")
+		opts := [2]string{lang.T("Maiuscole/minuscole"), lang.T("Parola intera")}
+		room := func() int {
+			return m.w - len(label) - ansi.StringWidth(findToggles(opts, m.searchOpt)) - ansi.StringWidth(keys) - 12
+		}
+		if room() < 20 { // in poco spazio restano i filtri, abbreviati
+			keys = " "
+		}
+		if room() < 15 {
+			opts = [2]string{"Aa", "ab"}
+		}
+		toggles := findToggles(opts, m.searchOpt)
+		right := fmt.Sprintf("  %d/%d", cur, total) + keys
+		iw := max(5, m.w-len(label)-ansi.StringWidth(toggles)-ansi.StringWidth(right))
 		in, x := m.findInput.View(iw, bg)
-		return theme.Fit(theme.SGR(theme.Accent, bg, true)+label+in+theme.SGR(theme.Dim, bg, false)+right, m.w), len(label) + x
+		first := len(label) + iw + 2
+		second := first + ansi.StringWidth(opts[0]+keyCase) + 7
+		m.findBtn = [2][2]int{{first, second - 2}, {second, second + ansi.StringWidth(opts[1]+keyWord) + 5}}
+		return theme.Fit(theme.SGR(theme.Accent, bg, true)+label+in+toggles+theme.SGR(theme.Dim, bg, false)+right, m.w), len(label) + x
 	}
 	left := ""
 	switch {
@@ -445,6 +487,10 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 			cmd, _ := o.key(k)
 			return cmd
 		}
+		if ms.Button == tea.MouseLeft && o.RemoveAt(x, y, m.boxW()) {
+			cmd, _ := o.key(removeKey)
+			return cmd
+		}
 		if ms.Button == tea.MouseLeft && o.ClickRow(y) {
 			it, ok := o.Selected()
 			m.closeOverlay()
@@ -458,6 +504,22 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 			return m.terminal()
 		}
 		m.help = ms.X >= m.helpBtn
+		return nil
+	}
+	if m.finding && ms.Y == m.h-1 {
+		for i, b := range m.findBtn {
+			if ms.X >= b[0] && ms.X < b[1] {
+				m.toggleFind(i)
+			}
+		}
+		return nil
+	}
+	if ms.Button == tea.MouseLeft && ms.Y < m.h-1 && m.onBorder(ms.X) {
+		if time.Since(m.sideClick) < doubleClick {
+			m.sideClick, m.side = time.Time{}, 0
+			return m.saveSide()
+		}
+		m.sideClick, m.drag, m.sideGrab = time.Now(), dragSide, [2]int{ms.X, m.sideW()}
 		return nil
 	}
 	if m.onSide(ms.X) {
@@ -475,7 +537,7 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		m.focus = onSidebar
 		if m.finding {
 			m.finding = false
-			m.doc().setFind("")
+			m.doc().setFind("", buffer.FindOptions{})
 		}
 		if m.tree.ClickRow(y) {
 			return m.openRow()
@@ -540,7 +602,33 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 	return nil
 }
 
+// onRelease conclude un trascinamento.
+func (m *Model) onRelease() tea.Cmd {
+	was := m.drag
+	m.drag = noDrag
+	if was == dragSide && m.sideW() != m.sideGrab[1] {
+		return m.saveSide()
+	}
+	return nil
+}
+
+func (m *Model) saveSide() tea.Cmd {
+	file, side := m.stateFile, m.side
+	return func() tea.Msg {
+		if err := workspace.SetSide(file, side); err != nil {
+			return failMsg(lang.T("Scelta non ricordata: ") + err.Error())
+		}
+		return nil
+	}
+}
+
 func (m *Model) onDrag(ms tea.Mouse) {
+	if m.drag == dragSide {
+		if w := clampSide(m.sideGrab[1]+ms.X-m.sideGrab[0], m.w); w != m.sideW() {
+			m.side, m.sideClick = w, time.Time{}
+		}
+		return
+	}
 	if m.drag != dragText || m.doc() == nil || m.changes || m.overlay != nil || m.dialog != nil {
 		return
 	}

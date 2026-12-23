@@ -133,7 +133,7 @@ func TestCambiaLingua(t *testing.T) {
 	h.keys("enter")
 	h.see("f10 help")
 	h.see("Language: English")
-	h.see("open another repo")
+	h.see("open a folder")
 	if s, err := workspace.Load(h.m.stateFile); err != nil || s.Lang != lang.English {
 		t.Fatal(s.Lang, err)
 	}

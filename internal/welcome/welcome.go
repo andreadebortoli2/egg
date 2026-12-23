@@ -177,7 +177,7 @@ func (c command) tr() command { return command{lang.T(c.key), lang.T(c.text)} }
 
 var (
 	left = []command{{"ctrl+p", "cerca un file"}, {"ctrl+p %", "cerca testo"},
-		{"ctrl+o", "apri un'altra repo"}, {"ctrl+n", "nuovo file"}}
+		{"ctrl+o", "apri una cartella"}, {"ctrl+n", "nuovo file"}}
 	right = []command{{"ctrl+p >", "tutti i comandi"}, {"ctrl+shift+g", "modifiche e commit"},
 		{"ctrl+ò", "terminale"}, {"f10", "aiuto"}}
 	below = [2][]command{{left[0], left[2], right[0]}, {left[1], left[3], right[3]}}

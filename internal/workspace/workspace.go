@@ -35,7 +35,8 @@ type State struct {
 	Theme   string `json:"theme,omitempty"`
 	Lang    string `json:"lang,omitempty"` // vuota finché non si sceglie
 	NoIcons bool   `json:"noIcons,omitempty"`
-	Repos   []Repo `json:"repos"` // dalla più recente
+	Side    int    `json:"side,omitempty"` // larghezza della colonna laterale, 0 automatica
+	Repos   []Repo `json:"repos"`          // dalla più recente
 }
 
 // File è il percorso dello stato.
@@ -128,6 +129,12 @@ func SetLang(file, code string) error {
 // SetNoIcons ricorda se l'albero va mostrato senza icone.
 func SetNoIcons(file string, hide bool) error {
 	_, err := edit(file, func(s *State) { s.NoIcons = hide })
+	return err
+}
+
+// SetSide ricorda la larghezza della colonna laterale.
+func SetSide(file string, w int) error {
+	_, err := edit(file, func(s *State) { s.Side = w })
 	return err
 }
 

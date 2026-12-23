@@ -2,6 +2,7 @@
 package palette
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -16,6 +17,10 @@ type Item struct {
 	Detail string // testo secondario a destra
 	Value  any
 	Marks  [][2]int // parti dell'etichetta da evidenziare, da byte a byte
+	Badge  string   // segno in fondo alla riga, sempre intero
+
+	Faint     bool // meno importante: più tenue e dopo le altre
+	Removable bool // si può togliere dall'elenco con ×
 }
 
 // Toggle è un'opzione da accendere o spegnere, mostrata sotto il campo.
@@ -100,6 +105,15 @@ func (p *Palette) filter(reset bool) {
 			}
 			p.list = append(p.list, shown{m.Index, m.MatchedIndexes})
 		}
+		slices.SortStableFunc(p.list, func(a, b shown) int {
+			switch x, y := p.items[a.index].Faint, p.items[b.index].Faint; {
+			case x == y:
+				return 0
+			case y:
+				return -1
+			}
+			return 1
+		})
 	}
 	p.move(0)
 }
@@ -177,6 +191,23 @@ func (p *Palette) ClickRow(y int) bool {
 	return true
 }
 
+const removeLabel = " × "
+
+// RemoveAt sceglie la riga di cui la cella x, y del riquadro largo w è il
+// pulsante ×; false se non lo è.
+func (p *Palette) RemoveAt(x, y, w int) bool {
+	end := w - 2
+	if x < end-len([]rune(removeLabel)) || x >= end || !p.rowRemovable(y) {
+		return false
+	}
+	return p.ClickRow(y)
+}
+
+func (p *Palette) rowRemovable(y int) bool {
+	i := p.top + y - p.listY
+	return y >= p.listY && i < len(p.list) && p.items[p.list[i].index].Removable
+}
+
 // View disegna il riquadro largo w e indica la cella del cursore.
 func (p *Palette) View(w, maxH int) (lines []string, cx, cy int) {
 	bg := theme.Raised
@@ -226,7 +257,11 @@ func (p *Palette) View(w, maxH int) (lines []string, cx, cy int) {
 }
 
 func itemRow(it Item, hits []int, w int, bg theme.RGB) string {
-	normal, hot, mark := theme.SGR(theme.Fg, bg, false), theme.SGR(theme.Accent, bg, true), theme.SGR(theme.Fg, theme.MatchBg, true)
+	fg := theme.Fg
+	if it.Faint {
+		fg = theme.Dim
+	}
+	normal, hot, mark := theme.SGR(fg, bg, false), theme.SGR(theme.Accent, bg, true), theme.SGR(theme.Fg, theme.MatchBg, true)
 	detail := theme.Clean(it.Detail)
 	if detail != "" {
 		detail = " " + theme.FitLeft(detail, min(w/2, len([]rune(detail))))
@@ -255,5 +290,14 @@ func itemRow(it Item, hits []int, w int, bg theme.RGB) string {
 	if marked {
 		sb.WriteString(normal)
 	}
-	return theme.Bar(sb.String(), theme.SGR(theme.Dim, bg, false)+detail, w)
+	right := theme.SGR(theme.Dim, bg, false) + detail
+	if it.Badge != "" {
+		right += theme.SGR(theme.Teal, bg, false) + "  " + it.Badge
+		if it.Removable {
+			right += theme.SGR(theme.Dim, bg, false) + removeLabel
+		} else {
+			right += strings.Repeat(" ", len([]rune(removeLabel)))
+		}
+	}
+	return theme.Bar(sb.String(), right, w)
 }

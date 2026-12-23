@@ -191,6 +191,12 @@ func Ignored(dir string, paths []string) (map[string]bool, error) {
 	return list, nil
 }
 
+// Blob legge un file, relativo a Root e con /, com'è in un commit.
+func (r *Repo) Blob(commit, path string) ([]byte, error) {
+	out, err := r.git("cat-file", "blob", commit+":"+path)
+	return []byte(out), err
+}
+
 // LineKind è il tipo di una riga del diff.
 type LineKind byte
 

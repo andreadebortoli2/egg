@@ -21,7 +21,7 @@ var helpCols = [2][]helpGroup{
 			{"ctrl+p", "cerca un file"},
 			{"ctrl+p >", "tutti i comandi"},
 			{"ctrl+p %", "cerca testo nella repo"},
-			{"ctrl+o", "apri un'altra repo"},
+			{"ctrl+o", "apri una cartella"},
 			{"ctrl+b", "albero dei file"},
 			{"ctrl+pag↑↓", "cambia tab"},
 			{"ctrl+f / ctrl+g", "trova / vai alla riga"},
