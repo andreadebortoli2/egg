@@ -4,11 +4,26 @@ Editor da terminale per lavorare sulle repository git, scritto in Go.
 
 ## Installazione
 
-### 1. Programmi necessari
+### 1. egg
+
+Con [scoop](https://scoop.sh), che installa anche ripgrep:
+
+```powershell
+scoop bucket add egg https://github.com/andreadebortoli2/egg
+```
+
+```powershell
+scoop install egg/egg
+```
+
+Per aggiornare, con egg chiuso: `scoop update`, poi `scoop update egg`.
+
+Il primo comando serve una volta sola: dice a scoop che questa repo contiene il pacchetto. Le versioni pubblicate, con le novità di ognuna, sono nella pagina [Releases](https://github.com/andreadebortoli2/egg/releases). Senza scoop si può scaricare da lì lo zip per Windows (`amd64` per la maggior parte dei PC, `arm64` per quelli ARM) e mettere `egg.exe` in una cartella del `PATH`, oppure [compilare dai sorgenti](#compilare-dai-sorgenti).
+
+### 2. Programmi necessari
 
 | Programma | A cosa serve | winget | scoop |
 |---|---|---|---|
-| Go 1.27 o successivo | Compilare egg | `winget install GoLang.Go` | `scoop install go` |
 | Git | Repository, diff, branch | `winget install Git.Git` | `scoop install git` |
 | ripgrep | Ricerca di file e testo | `winget install BurntSushi.ripgrep.MSVC` | `scoop install ripgrep` |
 
@@ -32,22 +47,6 @@ scoop install nerd-fonts/Go-Mono-NF
 ```
 
 Dopo l'installazione il font va scelto in Windows Terminal: Impostazioni → il tuo profilo → Aspetto → Tipo di carattere. In alternativa le icone si nascondono con «Mostra o nascondi icone dell'albero» nella palette.
-
-### 2. egg
-
-```powershell
-git clone https://github.com/andreadebortoli2/egg.git
-```
-
-```powershell
-cd egg
-```
-
-```powershell
-go install .
-```
-
-Le librerie Go si scaricano da sole. `egg.exe` finisce in `%USERPROFILE%\go\bin`, che deve essere nel `PATH`. Per aggiornare: `git pull`, poi di nuovo `go install .` con egg chiuso.
 
 ### 3. Language server (facoltativi)
 
@@ -78,6 +77,24 @@ Servono per `alt+shift+f`. Go e JSON funzionano senza installare nulla.
 | PHP | Pint, nel progetto | `composer require laravel/pint --dev` |
 | JS, TS, CSS, HTML, Vue, Markdown, YAML | Prettier, nel progetto o globale | `npm install -g prettier` |
 | Python | ruff (o black) | `winget install astral-sh.ruff` oppure `scoop install ruff` |
+
+### Compilare dai sorgenti
+
+Serve Go 1.27 o successivo (`winget install GoLang.Go` oppure `scoop install go`).
+
+```powershell
+git clone https://github.com/andreadebortoli2/egg.git
+```
+
+```powershell
+cd egg
+```
+
+```powershell
+go install .
+```
+
+Le librerie Go si scaricano da sole. `egg.exe` finisce in `%USERPROFILE%\go\bin`, che deve essere nel `PATH`. Per aggiornare: `git pull`, poi di nuovo `go install .` con egg chiuso. Se è installato anche con scoop, parte quello che viene prima nel `PATH`: lo mostra `where.exe egg`.
 
 ## Uso
 
@@ -129,7 +146,7 @@ Pull, pull da main o da un altro branch, fetch --prune, checkout, branch -d, com
 
 I temi sono due, Notte e Terra: si scelgono con «Cambia tema» nella palette e egg ricorda la scelta.
 
-Nell'albero il colore indica il tipo di file (in Terra solo quello dell'icona, per non stancare gli occhi); lo stato git è il segno a destra (`M`, `A`, `?`… e `●` per le cartelle con modifiche). Le icone richiedono un [Nerd Font](https://www.nerdfonts.com) nel terminale, vedi [Programmi necessari](#1-programmi-necessari).
+Nell'albero il colore indica il tipo di file (in Terra solo quello dell'icona, per non stancare gli occhi); lo stato git è il segno a destra (`M`, `A`, `?`… e `●` per le cartelle con modifiche). Le icone richiedono un [Nerd Font](https://www.nerdfonts.com) nel terminale, vedi [Programmi necessari](#2-programmi-necessari).
 
 Con il terminale di `ctrl+ò` aperto, Windows Terminal usa `alt+giù` per passare a quel pannello e `alt+shift+giù` per ridimensionarlo. In quel caso i comandi sulle righe restano nella palette.
 
@@ -148,3 +165,17 @@ go test ./...
 `EGG_TEST_LSP=1` prova anche i language server installati, `EGG_TEST_WT=1` apre e chiude una finestra di Windows Terminal.
 
 Lo stato (repo recenti e tab) è in `%APPDATA%\egg\state.json`.
+
+## Pubblicare una versione
+
+Si crea un tag `vX.Y.Z` su `main` e lo si invia: GitHub esegue i test, prepara i pacchetti per Windows (x64 e ARM64), crea la release e aggiorna `bucket/egg.json`, da cui legge scoop. Dopo la pubblicazione fai un `git pull`, perché quel file arriva con un commit su `main`.
+
+```powershell
+git tag v0.1.0
+```
+
+```powershell
+git push origin v0.1.0
+```
+
+I tag come `v1.0.0-rc1` creano una release di prova che non arriva su scoop.

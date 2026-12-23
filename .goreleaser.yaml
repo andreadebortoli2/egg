@@ -1,0 +1,38 @@
+# Crea i pacchetti a ogni tag vX.Y.Z: vedi .github/workflows/release.yml
+version: 2
+project_name: egg
+
+builds:
+  - env: [CGO_ENABLED=0]
+    goos: [windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [zip]
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  filters:
+    exclude: ["^Scoop:"]
+
+# Il manifest finisce in bucket/ di questa stessa repo, che fa da bucket.
+scoops:
+  - name: egg
+    directory: bucket
+    homepage: https://github.com/andreadebortoli2/egg
+    description: Editor da terminale per lavorare sulle repository git
+    license: MIT
+    # git c'è già: scoop lo richiede per aggiungere un bucket
+    depends: [ripgrep]
+    skip_upload: auto # le versioni di prova (v1.0.0-rc1) non arrivano su scoop
+    commit_msg_template: "Scoop: egg {{ .Version }}"
+    repository:
+      owner: andreadebortoli2
+      name: egg
+      branch: main
