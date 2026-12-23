@@ -111,6 +111,7 @@ func (f File) Letter() byte {
 }
 
 type Status struct {
+	Head          string // commit attuale
 	Branch        string
 	Upstream      string
 	Ahead, Behind int
@@ -139,7 +140,9 @@ func parseStatus(out string) Status {
 		}
 		switch rec[0] {
 		case '#':
-			if v, ok := strings.CutPrefix(rec, "# branch.head "); ok {
+			if v, ok := strings.CutPrefix(rec, "# branch.oid "); ok {
+				s.Head = v
+			} else if v, ok := strings.CutPrefix(rec, "# branch.head "); ok {
 				s.Branch = v
 			} else if v, ok := strings.CutPrefix(rec, "# branch.upstream "); ok {
 				s.Upstream = v
@@ -174,6 +177,8 @@ const (
 	Removed
 	Hunk
 	Note
+	FileHead // nome di un file, nel diff di un commit
+	Text     // messaggio di un commit
 )
 
 type DiffLine struct {
@@ -219,7 +224,10 @@ func (r *Repo) Diff(f File) (Diff, error) {
 	return parseDiff(out), nil
 }
 
-func parseDiff(out string) Diff {
+func parseDiff(out string) Diff { return parseDiffs(out, false) }
+
+// parseDiffs interpreta il diff di uno o più file; heads aggiunge i loro nomi.
+func parseDiffs(out string, heads bool) Diff {
 	var d Diff
 	var o, n, oldLeft, newLeft int
 	for line := range strings.SplitSeq(strings.TrimSuffix(out, "\n"), "\n") {
@@ -230,6 +238,8 @@ func parseDiff(out string) Diff {
 		line = strings.TrimSuffix(line, "\r")
 		if oldLeft <= 0 && newLeft <= 0 {
 			switch {
+			case heads && strings.HasPrefix(line, "diff --git "):
+				d.Lines = append(d.Lines, DiffLine{Kind: FileHead, Text: headName(line)})
 			case strings.HasPrefix(line, "@@ "):
 				o, oldLeft, n, newLeft = parseHunk(line)
 				d.Lines = append(d.Lines, DiffLine{Kind: Hunk, Text: line})

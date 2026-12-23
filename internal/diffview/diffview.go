@@ -12,24 +12,34 @@ import (
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
+// View ha due elenchi, i file modificati e i commit, e il diff della voce
+// scelta in quello attivo.
 type View struct {
-	Files []git.File
-	Err   string
+	Files     []git.File
+	Commits   []git.Commit
+	Loaded    bool   // i commit sono stati letti
+	OnCommits bool   // elenco attivo
+	History   string // file a cui sono limitati i commit
+	Err       string
 
-	diff  git.Diff
-	path  string // file a cui si riferisce diff
-	sel   int
-	top   int
-	dtop  int
-	dleft int
-	dh    int
+	files, commits list
+
+	diff   git.Diff
+	detail *git.Detail // commit mostrato, nil se è un file
+	shown  string      // a cosa si riferisce diff
+	lines  []git.DiffLine
+	width  int // larghezza per cui è mandato a capo il messaggio del commit
+	digits int
+	dtop   int
+	dleft  int
+	dh     int
 }
 
 func (v *View) Selected() (git.File, bool) {
-	if v.sel >= len(v.Files) {
+	if v.files.sel >= len(v.Files) {
 		return git.File{}, false
 	}
-	return v.Files[v.sel], true
+	return v.Files[v.files.sel], true
 }
 
 // SetFiles aggiorna l'elenco mantenendo il file selezionato.
@@ -39,43 +49,81 @@ func (v *View) SetFiles(files []git.File) {
 	if ok {
 		v.Select(cur.Path)
 	}
-	v.Move(0)
+	v.files.move(0, len(files))
 }
 
 func (v *View) Select(path string) bool {
 	for i, f := range v.Files {
 		if f.Path == path {
-			v.sel = i
+			v.files.sel = i
+			v.files.reveal(len(v.Files))
 			return true
 		}
 	}
 	return false
 }
 
-func (v *View) Move(d int) { v.sel = max(0, min(v.sel+d, len(v.Files)-1)) }
-
-func (v *View) ClickRow(y int) bool {
-	if i := v.top + y; i >= 0 && i < len(v.Files) {
-		v.sel = i
-		return true
+// Move sposta la selezione nell'elenco attivo.
+func (v *View) Move(d int) {
+	if v.OnCommits {
+		v.commits.move(d, len(v.Commits))
+	} else {
+		v.files.move(d, len(v.Files))
 	}
-	return false
 }
 
-// SetDiff mostra un diff; lo scorrimento riparte solo se cambia il file.
-func (v *View) SetDiff(path string, d git.Diff, err error) {
-	if path != v.path {
+// SetDiff mostra il diff di un file; lo scorrimento riparte solo se cambia.
+func (v *View) SetDiff(path string, d git.Diff, err error) { v.set("file:"+path, d, nil, err) }
+
+// SetDetail mostra un commit.
+func (v *View) SetDetail(hash string, d git.Detail, err error) {
+	if err != nil {
+		v.set("", git.Diff{}, nil, err) // si riprova alla prossima occasione
+		return
+	}
+	v.set("commit:"+hash, d.Diff, &d, nil)
+}
+
+// Showing dice se il commit è già mostrato: il suo contenuto non cambia.
+func (v *View) Showing(hash string) bool { return v.shown == "commit:"+hash }
+
+func (v *View) set(what string, d git.Diff, detail *git.Detail, err error) {
+	if what != v.shown {
 		v.dtop, v.dleft = 0, 0
 	}
-	v.path, v.diff, v.Err = path, d, ""
+	v.shown, v.diff, v.detail, v.lines, v.width, v.Err = what, d, detail, d.Lines, 0, ""
 	if err != nil {
 		v.Err = err.Error()
 	}
-	v.Scroll(0, 0)
+	v.digits = 3
+	for _, l := range d.Lines {
+		if n := max(l.Old, l.New); n >= 1000 {
+			v.digits = max(v.digits, len(fmt.Sprint(n)))
+		}
+	}
+	if detail == nil {
+		v.Scroll(0, 0)
+	}
+}
+
+// wrap mette in testa al diff di un commit autore, data e messaggio.
+func (v *View) wrap(w int) {
+	if v.detail == nil || v.width == w {
+		return
+	}
+	v.width = w
+	c := v.detail
+	head := []git.DiffLine{{Kind: git.Note, Text: c.Author + " · " + c.Date.Format("02/01/2006 15:04") + " · " + c.Hash}, {Kind: git.Text}}
+	for _, l := range strings.Split(c.Message, "\n") {
+		for _, part := range strings.Split(ansi.Wrap(theme.Clean(l), max(10, w-2), ""), "\n") {
+			head = append(head, git.DiffLine{Kind: git.Text, Text: part})
+		}
+	}
+	v.lines = append(append(head, git.DiffLine{Kind: git.Text}), v.diff.Lines...)
 }
 
 func (v *View) Scroll(dy, dx int) {
-	v.dtop = max(0, min(v.dtop+dy, len(v.diff.Lines)-v.dh))
+	v.dtop = max(0, min(v.dtop+dy, len(v.lines)-v.dh))
 	v.dleft = max(0, v.dleft+dx)
 }
 
@@ -85,8 +133,8 @@ func (v *View) Page() int { return max(1, v.dh-2) }
 // Line è la riga del file (da zero) corrispondente alla prima modifica visibile.
 func (v *View) Line() int {
 	n := 0
-	for i := v.dtop; i < len(v.diff.Lines); i++ {
-		l := v.diff.Lines[i]
+	for i := v.dtop; i < len(v.lines); i++ {
+		l := v.lines[i]
 		if l.New > 0 {
 			n = l.New
 		}
@@ -98,6 +146,12 @@ func (v *View) Line() int {
 }
 
 func (v *View) Title() string {
+	if v.OnCommits {
+		if c, ok := v.Commit(); ok {
+			return fmt.Sprintf(" %s  +%d -%d", c.Short, v.diff.Added, v.diff.Removed)
+		}
+		return " Nessun commit"
+	}
 	f, ok := v.Selected()
 	if !ok {
 		return " Nessuna modifica"
@@ -109,46 +163,9 @@ func (v *View) Title() string {
 	return fmt.Sprintf(" %s  +%d -%d", theme.Clean(name), v.diff.Added, v.diff.Removed)
 }
 
-// List disegna l'elenco: prima colonna in stage, seconda ancora da mettere.
-func (v *View) List(w, h int, focused bool) []string {
-	if v.sel < v.top {
-		v.top = v.sel
-	} else if v.sel >= v.top+h {
-		v.top = v.sel - h + 1
-	}
-	out := make([]string, h)
-	for y := range out {
-		i := v.top + y
-		if i >= len(v.Files) {
-			out[y] = theme.SGR(theme.Dim, theme.Panel, false) + strings.Repeat(" ", w)
-			continue
-		}
-		f := v.Files[i]
-		bg := theme.Panel
-		if i == v.sel {
-			bg = theme.Raised
-			if focused {
-				bg = theme.Select
-			}
-		}
-		mark := func(c byte, col theme.RGB) string {
-			if c == '.' {
-				c = ' '
-			}
-			return theme.SGR(col, bg, true) + string(c)
-		}
-		index, work := f.Index, f.Work
-		if f.Untracked() {
-			index = '.'
-		}
-		out[y] = theme.SGR(theme.Fg, bg, false) + " " + mark(index, theme.Green) + mark(work, theme.StatusColor(work)) +
-			theme.SGR(theme.Fg, bg, false) + " " + theme.FitLeft(theme.Clean(f.Path), w-4)
-	}
-	return out
-}
-
 func (v *View) Diff(w, h int) []string {
 	v.dh = h
+	v.wrap(w)
 	v.Scroll(0, 0)
 	out := make([]string, h)
 	blank := theme.SGR(theme.Dim, theme.Bg, false) + strings.Repeat(" ", w)
@@ -163,19 +180,12 @@ func (v *View) Diff(w, h int) []string {
 		}
 		return out
 	}
-	digits := 3
-	for i := len(v.diff.Lines) - 1; i >= 0; i-- {
-		if l := v.diff.Lines[i]; l.Old > 0 || l.New > 0 {
-			digits = max(digits, len(fmt.Sprint(max(l.Old, l.New))))
-			break
-		}
-	}
 	for y := range out {
 		i := v.dtop + y
-		if i >= len(v.diff.Lines) {
+		if i >= len(v.lines) {
 			break
 		}
-		l := v.diff.Lines[i]
+		l := v.lines[i]
 		fg, bg, sign, num := theme.Fg, theme.Bg, " ", l.New
 		switch l.Kind {
 		case git.Added:
@@ -185,13 +195,19 @@ func (v *View) Diff(w, h int) []string {
 		case git.Hunk:
 			out[y] = theme.SGR(theme.Func, theme.Raised, false) + theme.Fit(" "+theme.Clean(l.Text), w)
 			continue
+		case git.FileHead:
+			out[y] = theme.SGR(theme.Accent, theme.Raised, true) + theme.Fit(" "+theme.Clean(l.Text), w)
+			continue
+		case git.Text:
+			out[y] = theme.SGR(theme.Fg, theme.Bg, false) + theme.Fit(" "+theme.Clean(l.Text), w)
+			continue
 		case git.Note:
 			out[y] = theme.SGR(theme.Dim, theme.Bg, false) + theme.Fit(" "+theme.Clean(l.Text), w)
 			continue
 		}
-		tw := max(1, w-digits-4)
+		tw := max(1, w-v.digits-4)
 		text := ansi.Cut(theme.Clean(expandTabs(l.Text)), v.dleft, v.dleft+tw)
-		out[y] = theme.SGR(theme.Dim, bg, false) + fmt.Sprintf(" %*d ", digits, num) +
+		out[y] = theme.SGR(theme.Dim, bg, false) + fmt.Sprintf(" %*d ", v.digits, num) +
 			theme.SGR(fg, bg, false) + sign + " " + theme.Fit(text, tw)
 	}
 	return out

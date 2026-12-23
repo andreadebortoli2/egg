@@ -101,6 +101,10 @@ type Model struct {
 	changes     bool
 	diff        *diffview.View
 	diffSeq     int
+	logSeq      int
+	logBusy     bool
+	logMore     bool     // ci sono altri commit da leggere
+	logHead     string   // commit a cui è aggiornata la cronologia
 	files       []string // ultimo elenco per ctrl+p
 
 	overlay *overlay
@@ -108,6 +112,8 @@ type Model struct {
 	dialog  *dialog
 
 	searchOpt search.Options // scelte per la ricerca nel testo
+
+	chord string // primo tasto di una sequenza, in attesa del secondo
 
 	finding    bool
 	findInput  palette.Input
@@ -199,6 +205,7 @@ func (m *Model) enterRepo(root string) tea.Cmd {
 	m.tree, m.diff, m.changes = tree.New(), &diffview.View{}, false
 	m.finding, m.focus, m.gitStamp = false, onSidebar, ""
 	m.statusRun, m.statusReq = false, false
+	m.logBusy, m.logHead, m.chord = false, "", ""
 	m.closeOverlay()
 	m.resetLSP()
 	return tea.Batch(m.loadState(), m.loadTree(), m.findRepo())

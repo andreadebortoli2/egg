@@ -104,7 +104,7 @@ func key(s string) tea.KeyPressMsg {
 		}
 	}
 	special := map[string]rune{"f10": tea.KeyF10, "enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown, "up": tea.KeyUp,
-		"delete": tea.KeyDelete}
+		"delete": tea.KeyDelete, "tab": tea.KeyTab, "space": tea.KeySpace, "f2": tea.KeyF2, "f4": tea.KeyF4}
 	if c, ok := special[s]; ok {
 		k.Code = c
 		return tea.KeyPressMsg(k)

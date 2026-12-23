@@ -40,6 +40,9 @@ type outgoing struct {
 	uri    string // documento aperto o cambiato, di cui chiedere i problemi
 }
 
+// Features sono le funzioni facoltative offerte da un server.
+type Features struct{ References, Rename, PrepareRename bool }
+
 // Client è la connessione a un server. I metodi non bloccano: i messaggi si
 // accodano e partono, in ordine, dopo l'inizializzazione.
 type Client struct {
@@ -57,6 +60,7 @@ type Client struct {
 	enc      Encoding
 	triggers string
 	resolve  bool
+	can      Features
 	stderr   []byte
 	canPull  bool                          // i problemi vanno chiesti
 	pulls    map[string]context.CancelFunc // ultima richiesta per documento
@@ -309,6 +313,7 @@ func (c *Client) initialize() error {
 			"general": map[string]any{"positionEncodings": []string{"utf-8", "utf-16"}},
 			"workspace": map[string]any{
 				"configuration": true, "workspaceFolders": true,
+				"workspaceEdit": map[string]any{"documentChanges": true},
 			},
 			"textDocument": map[string]any{
 				"synchronization": map[string]any{"didSave": true},
@@ -318,6 +323,8 @@ func (c *Client) initialize() error {
 				}},
 				"hover":              map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
 				"definition":         map[string]any{"linkSupport": true},
+				"references":         map[string]any{},
+				"rename":             map[string]any{"prepareSupport": true},
 				"publishDiagnostics": map[string]any{},
 			},
 		},
@@ -351,6 +358,8 @@ func (c *Client) initialize() error {
 		Capabilities struct {
 			PositionEncoding   string          `json:"positionEncoding"`
 			DiagnosticProvider json.RawMessage `json:"diagnosticProvider"`
+			ReferencesProvider json.RawMessage `json:"referencesProvider"`
+			RenameProvider     json.RawMessage `json:"renameProvider"`
 			CompletionProvider struct {
 				TriggerCharacters []string `json:"triggerCharacters"`
 				ResolveProvider   bool     `json:"resolveProvider"`
@@ -364,8 +373,12 @@ func (c *Client) initialize() error {
 	}
 	c.triggers = strings.Join(res.Capabilities.CompletionProvider.TriggerCharacters, "")
 	c.resolve = res.Capabilities.CompletionProvider.ResolveProvider
-	d := string(res.Capabilities.DiagnosticProvider)
-	c.canPull = d != "" && d != "null" && d != "false"
+	c.canPull = offered(res.Capabilities.DiagnosticProvider)
+	var prep struct {
+		Prepare bool `json:"prepareProvider"`
+	}
+	json.Unmarshal(res.Capabilities.RenameProvider, &prep)
+	c.can = Features{offered(res.Capabilities.ReferencesProvider), offered(res.Capabilities.RenameProvider), prep.Prepare}
 	c.ready = true
 	c.mu.Unlock()
 	if err := c.send(map[string]any{"jsonrpc": "2.0", "method": "initialized", "params": map[string]any{}}); err != nil {
@@ -373,6 +386,19 @@ func (c *Client) initialize() error {
 	}
 	c.emit(Event{Server: c.server, Ready: true})
 	return nil
+}
+
+// offered interpreta una capacità, che può essere un booleano o un oggetto.
+func offered(raw json.RawMessage) bool {
+	s := string(raw)
+	return s != "" && s != "null" && s != "false"
+}
+
+// Features è significativo solo quando il server è pronto.
+func (c *Client) Features() Features {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.can
 }
 
 func (c *Client) enqueue(o outgoing) bool {

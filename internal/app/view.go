@@ -192,18 +192,15 @@ func (m *Model) sidebar(h int) []string {
 	if w == 0 {
 		return nil
 	}
-	title := " FILE"
 	if m.changes {
-		title = fmt.Sprintf(" MODIFICHE %d", len(m.diff.Files))
+		return m.diff.Sidebar(w, h)
 	}
+	title := " FILE"
 	color := theme.Dim
-	if m.changes || m.focus == onSidebar {
+	if m.focus == onSidebar {
 		color = theme.Accent
 	}
 	out := []string{theme.SGR(color, theme.Panel, true) + theme.Fit(title, w)}
-	if m.changes {
-		return append(out, m.diff.List(w, h-1, true)...)
-	}
 	active := ""
 	if d := m.doc(); d != nil {
 		active = m.rel(d.path)
@@ -318,14 +315,18 @@ func (m *Model) status() (string, int) {
 	switch {
 	case m.busy != "":
 		left = theme.SGR(theme.Accent, bg, true) + " " + m.busy + "…"
+	case m.chord != "":
+		left = theme.SGR(theme.Accent, bg, true) + " " + m.chord + "…" + normal + "  ctrl+c commenta o scommenta  ctrl+u scommenta  esc annulla"
 	case m.message != "":
 		c := theme.Green
 		if m.isErr {
 			c = theme.Red
 		}
 		left = theme.SGR(c, bg, false) + " " + theme.Clean(m.message)
+	case m.changes && m.diff.OnCommits:
+		left = normal + " ↑↓ commit  pag↑↓ ←→ scorri  tab modifiche  esc " + map[bool]string{true: "chiudi", false: "tutti i commit"}[m.diff.History == ""]
 	case m.changes:
-		left = normal + " spazio stage  a tutti  c commit  invio apri  pag↑↓ scorri  esc chiudi"
+		left = normal + " spazio stage  a tutti  c commit  canc annulla modifiche  invio apri  pag↑↓ scorri  tab commit  esc chiudi"
 	case m.focus == onSidebar && m.showSidebar:
 		left = normal + " invio apri  n file  N cartella  r rinomina  canc elimina  esc editor"
 	case d != nil:
@@ -418,7 +419,7 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 		}
 		return nil
 	}
-	m.message, m.comp, m.hover = "", nil, ""
+	m.message, m.comp, m.hover, m.chord = "", nil, "", ""
 	if ms.Y == 0 {
 		if ms.X >= m.headerBtn[0] && ms.X < m.headerBtn[1] {
 			return m.terminal()
@@ -428,13 +429,14 @@ func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 	}
 	if ms.X < m.sideW() {
 		y := ms.Y - bodyY
-		if ms.Button != tea.MouseLeft || y < 0 || y >= m.bodyH() {
-			return nil
-		}
 		if m.changes {
-			if m.diff.ClickRow(y) {
-				return m.loadDiff()
+			if ms.Button != tea.MouseLeft || ms.Y >= m.h-1 {
+				return nil
 			}
+			m.diff.Click(ms.Y - 1)
+			return m.loadDiff()
+		}
+		if ms.Button != tea.MouseLeft || y < 0 || y >= m.bodyH() {
 			return nil
 		}
 		m.focus = onSidebar
@@ -500,7 +502,7 @@ func (m *Model) onDrag(ms tea.Mouse) {
 	ed.Reveal()
 }
 
-func (m *Model) onWheel(ms tea.Mouse) {
+func (m *Model) onWheel(ms tea.Mouse) tea.Cmd {
 	dy, dx := 0, 0
 	m.comp, m.hover = nil, ""
 	switch ms.Button {
@@ -523,9 +525,12 @@ func (m *Model) onWheel(ms tea.Mouse) {
 	case m.changes && ms.X >= m.mainX():
 		m.diff.Scroll(dy, dx)
 	case m.changes:
+		m.diff.ScrollList(ms.Y-1, dy)
+		return m.moreLog()
 	case ms.X < m.sideW():
 		m.tree.Scroll(dy)
 	case m.doc() != nil:
 		m.doc().ed.Scroll(dy, dx)
 	}
+	return nil
 }

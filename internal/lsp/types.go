@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"encoding/json"
+	"errors"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -141,6 +142,69 @@ func parseLocations(raw json.RawMessage) []Location {
 		}
 	}
 	return out
+}
+
+// parsePrepare legge la risposta a prepareRename: l'intervallo del nome e il
+// testo proposto, se ci sono. ok è falso se lì non si può rinominare nulla.
+func parsePrepare(raw json.RawMessage) (rng *Range, name string, ok bool) {
+	var r struct {
+		Range       *Range    `json:"range"`
+		Placeholder string    `json:"placeholder"`
+		Default     bool      `json:"defaultBehavior"`
+		Start       *Position `json:"start"`
+		End         *Position `json:"end"`
+	}
+	if json.Unmarshal(raw, &r) != nil {
+		return nil, "", false
+	}
+	if r.Range == nil && r.Start != nil && r.End != nil {
+		r.Range = &Range{*r.Start, *r.End}
+	}
+	return r.Range, r.Placeholder, r.Range != nil || r.Default
+}
+
+// parseWorkspaceEdit raccoglie le modifiche per file. Un server che vuole
+// anche creare, spostare o eliminare file dà errore: non lo si è dichiarato.
+func parseWorkspaceEdit(raw json.RawMessage) (map[string][]TextEdit, error) {
+	var w struct {
+		Changes         map[string][]TextEdit `json:"changes"`
+		DocumentChanges []struct {
+			Kind         string     `json:"kind"`
+			TextDocument docID      `json:"textDocument"`
+			Edits        []TextEdit `json:"edits"`
+		} `json:"documentChanges"`
+	}
+	if err := json.Unmarshal(raw, &w); err != nil {
+		return nil, err
+	}
+	out := map[string][]TextEdit{}
+	add := func(uri string, edits []TextEdit) error {
+		p := URIToPath(uri)
+		if p == "" {
+			return errors.New("modifica fuori dai file: " + uri)
+		}
+		if len(edits) > 0 {
+			out[p] = append(out[p], edits...)
+		}
+		return nil
+	}
+	if len(w.DocumentChanges) > 0 {
+		for _, c := range w.DocumentChanges {
+			if c.Kind != "" {
+				return nil, errors.New("richiede di creare, spostare o eliminare file")
+			}
+			if err := add(c.TextDocument.URI, c.Edits); err != nil {
+				return nil, err
+			}
+		}
+		return out, nil
+	}
+	for uri, edits := range w.Changes {
+		if err := add(uri, edits); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func parseHover(raw json.RawMessage) string {

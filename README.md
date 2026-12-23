@@ -50,7 +50,7 @@ Dopo l'installazione il font va scelto in Windows Terminal: Impostazioni → il 
 
 ### 3. Language server (facoltativi)
 
-Danno suggerimenti, problemi e definizioni. egg avvia da solo quelli che trova nel `PATH`; senza, l'editor funziona lo stesso.
+Danno suggerimenti, problemi, definizioni, utilizzi e rinomina dei simboli. egg avvia da solo quelli che trova nel `PATH`; senza, l'editor funziona lo stesso.
 
 | File | Server | Installazione |
 |---|---|---|
@@ -119,26 +119,34 @@ I file si salvano da soli dopo un secondo di pausa, al cambio di tab o finestra,
 | `alt+su`, `alt+giù` | Sposta la riga o le righe selezionate |
 | `alt+shift+giù` | Copia sotto la riga o le righe selezionate |
 | `alt+shift+f` | Formatta il file |
+| `ctrl+k` `ctrl+c` | Commenta la riga o le righe selezionate, o toglie il commento. `ctrl` si può tenere premuto; `ctrl+k` `ctrl+u` toglie soltanto |
 | `ctrl+d` | Seleziona la prossima ripetizione |
 | `ctrl+shift+l` | Seleziona tutte le ripetizioni |
 | `ctrl+c`, `ctrl+x`, `ctrl+v` | Copia, taglia, incolla (senza selezione: la riga) |
 | `ctrl+z`, `ctrl+y` | Annulla, ripeti |
 | `ctrl+f`, `ctrl+g` | Trova, vai alla riga |
 | `ctrl+b` | Vai all'albero; di nuovo per nasconderlo |
-| `ctrl+shift+g` | Modifiche e diff |
+| `ctrl+shift+g` | Modifiche, diff e cronologia dei commit |
 | `ctrl+pgup`, `ctrl+pgdn` | Cambia tab |
 | `ctrl+s`, `ctrl+w`, `ctrl+q` | Salva, chiudi tab, esci |
 | `ctrl+spazio` | Suggerimenti (compaiono anche scrivendo; `invio` o `tab` accetta) |
 | `f1` | Informazioni sul simbolo e sul problema sotto il cursore |
 | `f3`, `ctrl+clic` | Vai alla definizione; `shift+f3` torna indietro |
+| `f2` | Rinomina il simbolo in tutto il progetto (nell'albero: rinomina il file) |
+| `f4` | Trova gli utilizzi del simbolo; `shift+f3` torna indietro |
 | `f8` | Prossimo problema |
 | `alt+clic` | Aggiungi un cursore |
 
 I tab si chiudono anche con un clic sulla `×` o con il tasto centrale; il terminale con `terminale ×` in alto a destra. `ctrl+ò` lo chiude anche da dentro il pannello, quando PowerShell è al prompt. Chiuderlo termina i programmi in esecuzione al suo interno.
 
-Nell'albero: `invio` apre, `n` crea un file, `N` una cartella, `r` rinomina, `canc` sposta nel Cestino.
+Nell'albero: `invio` apre, `n` crea un file, `N` una cartella, `r` o `f2` rinomina, `canc` sposta nel Cestino.
 
-Nelle modifiche: `spazio` mette o toglie dallo stage, `a` tutto in stage, `c` commit, `invio` apre il file.
+Nelle modifiche la colonna di sinistra ha due elenchi, i file modificati e sotto i commit del branch: `tab` passa dall'uno all'altro.
+
+- File: `spazio` mette o toglie dallo stage, `a` tutto in stage, `c` commit, `invio` apre il file, `canc` scarta le modifiche dopo una conferma. Il file torna all'ultimo commit, anche se era in stage; uno nuovo va nel Cestino.
+- Commit: a destra compaiono autore, data, messaggio e modifiche, in sola lettura. «Git: cronologia del file» nella palette mostra solo i commit di un file; `esc` torna a tutti.
+
+«Git: stash, metti da parte le modifiche» svuota la cartella dalle modifiche in corso, compresi i file nuovi, e «Git: stash, riprendi le modifiche» le rimette. Se nel riprenderle c'è un conflitto, lo stash resta nell'elenco.
 
 Pull, pull da main o da un altro branch, fetch --prune, checkout, branch -d, commit e push sono in `ctrl+p` `>`. egg non usa mai `--force` né `branch -D`.
 
@@ -155,6 +163,8 @@ Con il terminale di `ctrl+ò` aperto, Windows Terminal usa `alt+giù` per passar
 ## Language server
 
 La barra di stato mostra il server del file aperto: `…` in avvio, `✗` se manca o si è fermato. Dopo un pull o un checkout i server ripartono; per farlo a mano c'è «Riavvia i language server» nella palette.
+
+La rinomina (`f2`) riguarda anche i file non aperti: se sono coinvolti altri file, egg li elenca e chiede conferma. In PHP intelephense la offre solo con la licenza a pagamento.
 
 ## Sviluppo
 

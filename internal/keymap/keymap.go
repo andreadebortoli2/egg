@@ -31,6 +31,10 @@ const (
 	MoveUp
 	MoveDown
 	CopyDown
+	Comment
+	Uncomment
+	Rename
+	References
 	NewFile
 	NewFolder
 	Help
@@ -64,7 +68,9 @@ var keys = map[string]Action{
 	"ctrl+q":     Quit,
 	"ctrl+space": Complete, "ctrl+@": Complete,
 	"f1": Hover,
+	"f2": Rename,
 	"f3": Definition, "shift+f3": Back,
+	"f4":     References,
 	"f8":     NextProblem,
 	"f10":    Help,
 	"alt+up": MoveUp, "alt+down": MoveDown,
@@ -74,3 +80,13 @@ var keys = map[string]Action{
 }
 
 func Lookup(key string) Action { return keys[key] }
+
+// chords sono le sequenze di due tasti.
+var chords = map[string]map[string]Action{
+	"ctrl+k": {"ctrl+c": Comment, "ctrl+u": Uncomment},
+}
+
+// Starts dice se il tasto comincia una sequenza.
+func Starts(key string) bool { return chords[key] != nil }
+
+func Second(first, key string) Action { return chords[first][key] }

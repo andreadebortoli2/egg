@@ -84,7 +84,7 @@ func TestSaltoERitorno(t *testing.T) {
 	other := filepath.Join(h.m.root, "b.txt")
 	write(t, other, "x\ny\nz")
 	at := buffer.Pos{Line: 2}
-	h.send(definitionMsg{seq: h.m.lspSeq, list: []target{{jump{other, buffer.Sel{Anchor: at, Head: at}}, "z"}}})
+	h.send(definitionMsg{seq: h.m.lspSeq, list: []target{{jump{other, buffer.Sel{Anchor: at, Head: at}}, "z", 1}}})
 	if h.m.doc().path != other || h.m.doc().ed.Buf.Primary().Head != at {
 		t.Fatal(h.m.doc().path)
 	}

@@ -210,6 +210,107 @@ func TestColonne(t *testing.T) {
 	}
 }
 
+func TestModificheDiProgetto(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "è.go")
+	uri := PathToURI(p)
+	ed := `{"range":{"start":{"line":1,"character":2},"end":{"line":1,"character":3}},"newText":"x"}`
+	for _, raw := range []string{
+		`{"changes":{"` + uri + `":[` + ed + `]}}`,
+		`{"documentChanges":[{"textDocument":{"uri":"` + uri + `","version":1},"edits":[` + ed + `]}]}`,
+	} {
+		got, err := parseWorkspaceEdit([]byte(raw))
+		if err != nil || len(got[p]) != 1 || got[p][0].NewText != "x" {
+			t.Fatalf("%+v %v", got, err)
+		}
+	}
+	if _, err := parseWorkspaceEdit([]byte(`{"documentChanges":[{"kind":"rename"}]}`)); err == nil {
+		t.Fatal("spostare file non è previsto")
+	}
+	if got, err := parseWorkspaceEdit([]byte("null")); err != nil || len(got) != 0 {
+		t.Fatal(got, err)
+	}
+	for raw, want := range map[string]bool{
+		"null": false, `{"defaultBehavior":true}`: true, `{"start":{"line":1,"character":0},"end":{"line":1,"character":2}}`: true,
+		`{"range":{"start":{},"end":{}},"placeholder":"a"}`: true} {
+		if _, _, ok := parsePrepare([]byte(raw)); ok != want {
+			t.Fatal(raw)
+		}
+	}
+}
+
+// Rinomina e utilizzi su due file, con i server installati.
+func TestRinominaVera(t *testing.T) {
+	if os.Getenv("EGG_TEST_LSP") == "" {
+		t.Skip("EGG_TEST_LSP non impostata")
+	}
+	for _, tc := range []struct {
+		name   string
+		files  [][2]string // il primo è quello aperto, il simbolo è nella prima riga che contiene saluta
+		rename bool
+	}{
+		{"go", [][2]string{{"a.go", "package a\n\nfunc saluta() {}\n"}, {"b.go", "package a\n\nfunc g() { saluta() }\n"}, {"go.mod", "module a\n\ngo 1.21\n"}}, true},
+		{"ts", [][2]string{{"a.ts", "export function saluta() {}\n"}, {"b.ts", "import { saluta } from './a';\nsaluta();\n"}, {"tsconfig.json", "{}"}}, true},
+		{"py", [][2]string{{"a.py", "def saluta(): pass\n"}, {"b.py", "from a import saluta\nsaluta()\n"}}, true},
+		{"php", [][2]string{{"a.php", "<?php\nfunction saluta() {}\n"}, {"b.php", "<?php\nsaluta();\n"}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s, _ := For(tc.files[0][0])
+			if exe, _ := s.find(); exe == "" {
+				t.Skip(s.Name, "non installato")
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+			defer cancel()
+			dir := t.TempDir()
+			for _, f := range tc.files {
+				os.WriteFile(filepath.Join(dir, f[0]), []byte(f[1]), 0o644)
+			}
+			path, text := filepath.Join(dir, tc.files[0][0]), tc.files[0][1]
+			m := NewManager()
+			defer m.Close()
+			m.Reset(dir)
+			c := m.Client(path)
+			c.DidOpen(path, 1, text)
+			lines := strings.Split(text, "\n")
+			n := 0
+			for !strings.Contains(lines[n], "saluta") {
+				n++
+			}
+			col := strings.Index(lines[n], "saluta")
+			seen := map[string]bool{}
+			for ctx.Err() == nil && len(seen) < 2 { // l'indice può non essere pronto
+				locs, err := c.References(path, n, lines[n], col).Locations(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, l := range locs {
+					seen[filepath.Base(l.Path)] = true
+				}
+				time.Sleep(200 * time.Millisecond)
+			}
+			if len(seen) != 2 || !c.Features().References {
+				t.Fatal("utilizzi", seen, c.Features())
+			}
+			t.Logf("%+v", c.Features())
+			if c.Features().Rename != tc.rename {
+				t.Fatalf("rinomina: %+v", c.Features())
+			}
+			if !tc.rename {
+				return
+			}
+			if c.Features().PrepareRename {
+				if _, _, ok, err := c.PrepareRename(path, n, lines[n], col).Prepare(ctx); !ok || err != nil {
+					t.Fatal(ok, err)
+				}
+			}
+			edits, err := c.Rename(path, n, lines[n], col, "ciao").Edits(ctx)
+			if err != nil || len(edits) != 2 {
+				t.Fatalf("%+v %v", edits, err)
+			}
+		})
+	}
+}
+
 // Prova i server installati davvero: solo a richiesta, perché è lento.
 func TestServerVeri(t *testing.T) {
 	if os.Getenv("EGG_TEST_LSP") == "" {

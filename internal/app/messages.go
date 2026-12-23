@@ -162,6 +162,9 @@ func (m *Model) loadStatus() tea.Cmd {
 
 func (m *Model) loadDiff() tea.Cmd {
 	m.diffSeq++
+	if m.diff.OnCommits {
+		return m.loadDetail()
+	}
 	f, ok := m.diff.Selected()
 	if !ok || m.repo == nil {
 		m.diff.SetDiff("", git.Diff{}, nil)
@@ -352,6 +355,9 @@ func (m *Model) onGitDone(msg gitDoneMsg) tea.Cmd {
 		text := msg.err.Error()
 		if strings.Contains(text, "CONFLICT") {
 			text += "\n\nCi sono conflitti: apri i file con la U, scegli cosa tenere, poi stage e commit. Per rinunciare, git status nel terminale indica come annullare."
+			if strings.HasPrefix(msg.name, "Stash") {
+				text += " Lo stash resta nell'elenco."
+			}
 		}
 		m.dialog = &dialog{msg.name + " non riuscito", text, nil}
 	} else {
@@ -365,7 +371,7 @@ func (m *Model) onGitDone(msg gitDoneMsg) tea.Cmd {
 	if msg.gen != m.gen {
 		return nil
 	}
-	if msg.err == nil && (strings.HasPrefix(msg.name, "Pull") || msg.name == "Checkout") {
+	if msg.err == nil && (strings.HasPrefix(msg.name, "Pull") || msg.name == "Checkout" || strings.HasPrefix(msg.name, "Stash")) {
 		m.restartLSP() // i file chiusi sono cambiati senza che i server lo sappiano
 	}
 	cmd := m.refresh()

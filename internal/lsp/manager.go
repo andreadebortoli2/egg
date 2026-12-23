@@ -205,6 +205,45 @@ func (c *Client) Definition(path string, line int, text string, col int) *Call {
 	return c.request("textDocument/definition", at(path, line, text, col, nil))
 }
 
+// References chiede tutti gli utilizzi, dichiarazione compresa.
+func (c *Client) References(path string, line int, text string, col int) *Call {
+	return c.request("textDocument/references", at(path, line, text, col, map[string]any{"context": map[string]any{"includeDeclaration": true}}))
+}
+
+func (c *Client) PrepareRename(path string, line int, text string, col int) *Call {
+	return c.request("textDocument/prepareRename", at(path, line, text, col, nil))
+}
+
+func (k *Call) Prepare(ctx context.Context) (*Range, string, bool, error) {
+	raw, err := k.wait(ctx)
+	if err != nil {
+		return nil, "", false, err
+	}
+	rng, name, ok := parsePrepare(raw)
+	return rng, name, ok, nil
+}
+
+func (c *Client) Rename(path string, line int, text string, col int, name string) *Call {
+	return c.request("textDocument/rename", at(path, line, text, col, map[string]any{"newName": name}))
+}
+
+func (k *Call) Edits(ctx context.Context) (map[string][]TextEdit, error) {
+	raw, err := k.wait(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return parseWorkspaceEdit(raw)
+}
+
+// FilesChanged avvisa di file cambiati su disco senza essere aperti.
+func (c *Client) FilesChanged(paths []string) {
+	list := make([]any, len(paths))
+	for i, p := range paths {
+		list[i] = map[string]any{"uri": PathToURI(p), "type": 2}
+	}
+	c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": list})
+}
+
 func (k *Call) Locations(ctx context.Context) ([]Location, error) {
 	raw, err := k.wait(ctx)
 	return parseLocations(raw), err

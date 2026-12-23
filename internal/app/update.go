@@ -27,6 +27,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	case tea.KeyPressMsg:
 		return m.onKey(msg)
 	case tea.PasteMsg:
+		m.chord = ""
 		return m.paste(msg.Content)
 	case pasteMsg:
 		return m.paste(string(msg))
@@ -37,7 +38,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	case tea.MouseReleaseMsg:
 		m.drag = noDrag
 	case tea.MouseWheelMsg:
-		m.onWheel(tea.Mouse(msg))
+		return m.onWheel(tea.Mouse(msg))
 	case tea.FocusMsg:
 		m.focused = true
 		return m.refresh()
@@ -94,6 +95,18 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		if msg.gen == m.gen && msg.seq == m.diffSeq {
 			m.diff.SetDiff(msg.path, msg.diff, msg.err)
 		}
+	case logMsg:
+		return m.onLog(msg)
+	case detailMsg:
+		if msg.gen == m.gen && msg.seq == m.diffSeq {
+			m.diff.SetDetail(msg.hash, msg.detail, msg.err)
+		}
+	case renameReadyMsg:
+		return m.onRenameReady(msg)
+	case renamePlanMsg:
+		return m.onRenamePlan(msg)
+	case renamedMsg:
+		return m.onRenamed(msg)
 	case gitDoneMsg:
 		return m.onGitDone(msg)
 	case tickMsg:
@@ -256,6 +269,9 @@ func (m *Model) onStatus(msg statusMsg) tea.Cmd {
 	}
 	m.tree.SetStatus(files)
 	if m.changes {
+		if m.st.Head != m.logHead {
+			again = tea.Batch(again, m.loadLog(false))
+		}
 		return tea.Batch(again, m.loadDiff())
 	}
 	return again
@@ -274,6 +290,18 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		if name == "esc" {
 			return nil
 		}
+	}
+	if first := m.chord; first != "" { // il secondo tasto si consuma comunque
+		// il primo tasto tenuto premuto si ripete, e per alcuni terminali
+		// premere ctrl da solo è ctrl+spazio
+		if name == first || name == "ctrl+space" {
+			return nil
+		}
+		m.chord = ""
+		if a := keymap.Second(first, name); a != keymap.None {
+			return m.do(a)
+		}
+		return nil
 	}
 	action := keymap.Lookup(name)
 	if m.help { // un tasto qualsiasi chiude; le scorciatoie funzionano lo stesso
@@ -299,6 +327,11 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	}
 	if action != keymap.None {
 		return m.do(action)
+	}
+	if keymap.Starts(name) && m.focus == onEditor && !m.changes && m.doc() != nil {
+		m.chord, m.comp = name, nil
+		m.lspSeq++ // i suggerimenti in arrivo non servono più
+		return nil
 	}
 	if m.changes {
 		return m.changesKey(name)
@@ -416,26 +449,18 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 			m.changes = false
 			return nil
 		}
-		if m.repo == nil {
-			m.fail("Questa cartella non è una repository git")
-			return nil
-		}
-		m.changes, m.finding, m.showSidebar = true, false, true
-		if d != nil {
-			d.ed.SetFind("")
-			for _, f := range m.st.Files {
-				if workspace.SamePath(m.gitPath(f), d.path) {
-					m.diff.Select(f.Path)
-				}
-			}
-		}
-		return tea.Batch(m.saveAll(), m.loadStatus(), m.loadDiff())
+		return m.openChanges(false, "")
 	case keymap.NextTab:
 		m.changes = false
 		return m.activate(m.active + 1)
 	case keymap.PrevTab:
 		m.changes = false
 		return m.activate(m.active - 1)
+	case keymap.Rename:
+		if m.focus == onSidebar && m.showSidebar && !m.changes {
+			r, _ := m.tree.Selected()
+			return m.askRename(r.Path)
+		}
 	case keymap.Back:
 		return m.jumpBack()
 	case keymap.Help:
@@ -489,6 +514,10 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		return m.askHover()
 	case keymap.Definition:
 		return m.definition()
+	case keymap.References:
+		return m.references()
+	case keymap.Rename:
+		return m.renameSymbol()
 	case keymap.NextProblem:
 		m.nextProblem()
 		return nil
@@ -502,7 +531,7 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		if n := b.SelectAllMatches(); n > 0 {
 			m.info(plural(n, "ripetizione selezionata", "ripetizioni selezionate"))
 		}
-	case keymap.Cut, keymap.Paste, keymap.Undo, keymap.Redo, keymap.MoveUp, keymap.MoveDown, keymap.CopyDown:
+	case keymap.Cut, keymap.Paste, keymap.Undo, keymap.Redo, keymap.MoveUp, keymap.MoveDown, keymap.CopyDown, keymap.Comment, keymap.Uncomment:
 		if d.ed.ReadOnly != "" {
 			m.fail("Sola lettura: " + d.ed.ReadOnly)
 			return nil
@@ -524,6 +553,8 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 			b.ShiftLines(1)
 		case keymap.CopyDown:
 			b.CopyLinesDown()
+		case keymap.Comment, keymap.Uncomment:
+			m.comment(a == keymap.Uncomment)
 		}
 	}
 	d.ed.Reveal()
@@ -610,7 +641,7 @@ func (m *Model) treeKey(name string) tea.Cmd {
 			return m.openRow()
 		}
 		m.tree.Parent()
-	case "r", "f2":
+	case "r":
 		return m.askRename(r.Path)
 	case "delete":
 		return m.askDelete(r.Path)
@@ -639,15 +670,26 @@ func (m *Model) gitPath(f git.File) string {
 
 func (m *Model) changesKey(name string) tea.Cmd {
 	f, ok := m.diff.Selected()
+	ok = ok && !m.diff.OnCommits
 	switch name {
 	case "esc":
+		if m.diff.History != "" {
+			return m.setHistory("")
+		}
 		m.changes = false
+	case "tab":
+		m.diff.OnCommits = !m.diff.OnCommits
+		return m.loadDiff()
 	case "up":
 		m.diff.Move(-1)
 		return m.loadDiff()
 	case "down":
 		m.diff.Move(1)
-		return m.loadDiff()
+		return tea.Batch(m.loadDiff(), m.moreLog())
+	case "delete":
+		if ok {
+			m.askDiscard(f)
+		}
 	case "pgup":
 		m.diff.Scroll(-m.diff.Page(), 0)
 	case "pgdown":

@@ -18,13 +18,17 @@ import (
 	"github.com/andreadebortoli2/egg/internal/editor"
 	"github.com/andreadebortoli2/egg/internal/lsp"
 	"github.com/andreadebortoli2/egg/internal/palette"
+	"github.com/andreadebortoli2/egg/internal/search"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
 // maxLSP limita i file mandati ai server: a ogni modifica parte tutto il testo.
 const maxLSP = 2 << 20
 
-const lspTimeout = 10 * time.Second
+const (
+	lspTimeout  = 10 * time.Second
+	slowTimeout = time.Minute // ricerche in tutto il progetto
+)
 
 // lspDoc è un file aperto presso un server.
 type lspDoc struct {
@@ -69,10 +73,12 @@ type (
 	}
 	target struct {
 		jump
-		text string
+		line string
+		end  int // fine in byte del nome, sulla stessa riga
 	}
 	definitionMsg struct {
 		seq  int
+		uses string // nome di cui sono gli utilizzi; vuoto per le definizioni
 		list []target
 		err  error
 	}
@@ -329,11 +335,13 @@ func (m *Model) complete(trigger string, manual bool) tea.Cmd {
 }
 
 // ask esegue una richiesta annullando quella precedente.
-func (m *Model) ask(f func(context.Context) tea.Msg) tea.Cmd {
+func (m *Model) ask(f func(context.Context) tea.Msg) tea.Cmd { return m.askFor(lspTimeout, f) }
+
+func (m *Model) askFor(limit time.Duration, f func(context.Context) tea.Msg) tea.Cmd {
 	if m.lspCancel != nil {
 		m.lspCancel()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), lspTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	m.lspCancel = cancel
 	return func() tea.Msg {
 		defer cancel()
@@ -649,18 +657,50 @@ func (m *Model) definition() tea.Cmd {
 	if l == nil {
 		return nil
 	}
-	m.lspSeq++
-	seq := m.lspSeq
-	return m.ask(func(ctx context.Context) tea.Msg {
-		locs, err := l.client.Definition(l.path, p.Line, line, p.Col).Locations(ctx)
-		if err != nil {
-			return definitionMsg{seq: seq, err: err}
+	return m.locate(lspTimeout, "", l.client, func() *lsp.Call { return l.client.Definition(l.path, p.Line, line, p.Col) })
+}
+
+// references elenca dove si usa il simbolo sotto il cursore.
+func (m *Model) references() tea.Cmd {
+	_, l, p, line := m.feature("trovare gli utilizzi", func(f lsp.Features) bool { return f.References })
+	if l == nil {
+		return nil
+	}
+	end := p.Col
+	for end < len(line) {
+		r, n := utf8.DecodeRuneInString(line[end:])
+		if !isWord(r) {
+			break
 		}
-		enc := l.client.Encoding()
+		end += n
+	}
+	name := line[wordStart(line, p.Col):end]
+	if name == "" {
+		m.info("Qui non c'è un simbolo")
+		return nil
+	}
+	m.info("Cerco gli utilizzi…")
+	return m.locate(slowTimeout, name, l.client, func() *lsp.Call { return l.client.References(l.path, p.Line, line, p.Col) })
+}
+
+// locate esegue una richiesta che risponde con posizioni e ne legge le righe.
+func (m *Model) locate(limit time.Duration, uses string, client *lsp.Client, call func() *lsp.Call) tea.Cmd {
+	m.lspSeq++
+	seq, open := m.lspSeq, m.liveTexts()
+	return m.askFor(limit, func(ctx context.Context) tea.Msg {
+		msg := definitionMsg{seq: seq, uses: uses}
+		var locs []lsp.Location
+		if locs, msg.err = call().Locations(ctx); msg.err != nil {
+			return msg
+		}
+		enc := client.Encoding()
 		files := map[string][]string{}
-		msg := definitionMsg{seq: seq}
 		for _, loc := range locs {
 			lines, ok := files[loc.Path]
+			if o, found := findText(open, loc.Path); !ok && found {
+				lines, ok = o.lines, true
+				files[loc.Path] = lines
+			}
 			if !ok {
 				f, err := buffer.Load(loc.Path)
 				if err != nil {
@@ -674,7 +714,10 @@ func (m *Model) definition() tea.Cmd {
 				continue
 			}
 			at := buffer.Pos{Line: n, Col: enc.ToByte(lines[n], loc.Range.Start.Character)}
-			t := target{jump{loc.Path, buffer.Sel{Anchor: at, Head: at}}, strings.TrimSpace(lines[n])}
+			t := target{jump{loc.Path, buffer.Sel{Anchor: at, Head: at}}, lines[n], at.Col}
+			if loc.Range.End.Line == n {
+				t.end = max(at.Col, enc.ToByte(lines[n], loc.Range.End.Character))
+			}
 			if !slices.Contains(msg.list, t) {
 				msg.list = append(msg.list, t)
 			}
@@ -689,16 +732,31 @@ func (m *Model) onDefinition(msg definitionMsg) tea.Cmd {
 	}
 	switch len(msg.list) {
 	case 0:
-		if msg.err != nil {
-			m.fail("Definizione: " + msg.err.Error())
-		} else {
+		what := map[bool]string{true: "Definizione", false: "Utilizzi"}[msg.uses == ""]
+		switch {
+		case msg.err != nil:
+			m.fail(what + ": " + msg.err.Error())
+		case msg.uses != "":
+			m.info("Nessun utilizzo di " + msg.uses)
+		default:
 			m.info("Definizione non trovata")
 		}
 		return nil
 	case 1:
-		return m.jumpTo(msg.list[0].jump)
+		if msg.uses == "" {
+			return m.jumpTo(msg.list[0].jump)
+		}
 	}
-	p := palette.New("Definizioni", "")
+	title := "Definizioni"
+	if msg.uses != "" {
+		title = "Utilizzi di " + msg.uses
+		slices.SortStableFunc(msg.list, func(a, b target) int {
+			return cmp.Or(strings.Compare(a.path, b.path), a.sel.Head.Line-b.sel.Head.Line, a.sel.Head.Col-b.sel.Head.Col)
+		})
+	}
+	m.message = ""
+	p := palette.New(title, "")
+	p.Hint, p.Note = "filtra", plural(len(msg.list), "punto", "punti")
 	m.show(p, func(it palette.Item, ok bool) tea.Cmd {
 		if !ok {
 			return nil
@@ -707,7 +765,11 @@ func (m *Model) onDefinition(msg definitionMsg) tea.Cmd {
 	})
 	var items []palette.Item
 	for _, t := range msg.list {
-		items = append(items, palette.Item{Label: t.text, Detail: fmt.Sprintf("%s:%d", m.rel(t.path), t.sel.Head.Line+1), Value: t.jump})
+		detail := fmt.Sprintf("%s:%d", m.rel(t.path), t.sel.Head.Line+1)
+		h := search.Hit{Text: t.line, Line: t.sel.Head.Line, Col: t.sel.Head.Col, End: t.end, Matches: [][2]int{{t.sel.Head.Col, t.end}}}
+		w := m.boxW() - 4
+		label, marks := hitLabel(h, w-min(w/2, len(detail))-2)
+		items = append(items, palette.Item{Label: label, Detail: detail, Marks: marks, Value: t.jump})
 	}
 	p.SetItems(items)
 	return nil
