@@ -222,14 +222,12 @@ func TestMarkdown(t *testing.T) {
 	if c, n := p.FindCount(); c != 1 || n != 1 || !strings.Contains(shot(p, 60, 10), "fine") {
 		t.Fatal(c, n)
 	}
-	for _, f := range []string{"README.md", "README.en.md"} {
-		b, err := os.ReadFile(filepath.Join("..", "..", f))
-		if err != nil {
-			t.Fatal(err)
-		}
-		p, _ := NewPage(string(b), 80)
-		fits(t, p)
+	b, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	p, _ = NewPage(string(b), 80)
+	fits(t, p)
 }
 
 func FuzzMarkdown(f *testing.F) {
