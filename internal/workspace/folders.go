@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -54,6 +55,13 @@ func Folders(ctx context.Context, home string, recent []string) []Folder {
 		queue = append(queue, dir{home, folderDepth})
 		skip[key(filepath.Join(home, "go"))] = true // le librerie di Go
 		skip[key(filepath.Join(home, "scoop"))] = true
+		skip[key(filepath.Join(home, "snap"))] = true
+		if runtime.GOOS == "darwin" {
+			// macOS chiederebbe il permesso di guardarci dentro
+			for _, d := range []string{"Pictures", "Music", "Movies"} {
+				skip[key(filepath.Join(home, d))] = true
+			}
+		}
 	}
 	for _, r := range recent {
 		queue = append(queue, dir{filepath.Dir(filepath.Clean(r)), 1})

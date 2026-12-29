@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
+	"github.com/andreadebortoli2/egg/internal/keymap"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
@@ -97,6 +98,7 @@ func (e *Editor) Key(k tea.KeyPressMsg) (handled, blocked bool) {
 		extend = true
 		name = strings.Replace(name, "shift+", "", 1)
 	}
+	name = keymap.Word(name)
 	page := max(1, e.h-2)
 	switch name {
 	case "left":

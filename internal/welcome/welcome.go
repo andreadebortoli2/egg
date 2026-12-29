@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/andreadebortoli2/egg/internal/keymap"
 	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
@@ -173,7 +174,7 @@ func quarter(c [4]rgb) cell {
 
 type command struct{ key, text string }
 
-func (c command) tr() command { return command{lang.T(c.key), lang.T(c.text)} }
+func (c command) tr() command { return command{lang.T(keymap.Label(c.key)), lang.T(c.text)} }
 
 var (
 	left = []command{{"ctrl+p", "cerca un file"}, {"ctrl+p %", "cerca testo"},

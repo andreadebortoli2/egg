@@ -9,9 +9,6 @@ import (
 	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
-// Permanent dice se l'eliminazione è definitiva.
-const Permanent = false
-
 var shFileOperation = windows.NewLazySystemDLL("shell32.dll").NewProc("SHFileOperationW")
 
 type shFileOpStruct struct {

@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/andreadebortoli2/egg/internal/buffer"
+	"github.com/andreadebortoli2/egg/internal/keymap"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
 
@@ -45,6 +46,7 @@ func (i Input) Key(k tea.KeyPressMsg) (handled, changed bool) {
 		extend = true
 		name = strings.Replace(name, "shift+", "", 1)
 	}
+	name = keymap.Word(name)
 	switch name {
 	case "left":
 		i.buf.Move(buffer.Left, extend)

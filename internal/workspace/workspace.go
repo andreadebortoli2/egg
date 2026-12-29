@@ -48,10 +48,10 @@ func File() (string, error) {
 	return filepath.Join(dir, "egg", "state.json"), nil
 }
 
-// SamePath confronta due percorsi; su Windows ignora le maiuscole.
+// SamePath confronta due percorsi; su Windows e macOS ignora le maiuscole.
 func SamePath(a, b string) bool {
 	a, b = filepath.Clean(a), filepath.Clean(b)
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		return strings.EqualFold(a, b)
 	}
 	return a == b

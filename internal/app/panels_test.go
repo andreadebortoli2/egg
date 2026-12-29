@@ -193,20 +193,20 @@ func TestRigheModificate(t *testing.T) {
 	write(t, filepath.Join(dir, "nuovo.txt"), "x\n")
 	h := start(t, dir, f)
 	h.run(h.m.loadStatus())
-	h.hide("1│")
+	h.hide("  1│")
 	h.keys("down", "end")
 	h.typ("X")
 	h.see("2│ dueX")
-	h.keys("down", "down", "ctrl+x") // via «quattro»
+	h.keys("down", "down", "home", "shift+down", "delete") // via «quattro»
 	h.see("4▔")
 	h.keys("ctrl+s")
 	h.see("2│ dueX") // resta dopo il salvataggio
 	gitIn(t, dir, "commit", "-qam", "y")
 	h.run(h.m.loadStatus())
-	h.hide("2│")
+	h.hide("  2│")
 	h.hide("▔")
 	h.run(h.m.open(filepath.Join(dir, "nuovo.txt"), nil))
-	h.hide("1│")
+	h.hide("  1│")
 }
 
 func BenchmarkTastoConSegni(b *testing.B) {

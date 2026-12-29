@@ -4,14 +4,17 @@ project_name: egg
 
 builds:
   - env: [CGO_ENABLED=0]
-    goos: [windows]
+    goos: [windows, darwin, linux]
     goarch: [amd64, arm64]
     flags: [-trimpath]
     ldflags: ["-s -w -X main.version={{ .Version }}"]
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
-  - formats: [zip]
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
     files: [LICENSE, README.md]
 
 checksum:
@@ -19,7 +22,7 @@ checksum:
 
 changelog:
   filters:
-    exclude: ["^Scoop:"]
+    exclude: ["^Scoop:", "^Homebrew:"]
 
 # Il manifest finisce in bucket/ di questa stessa repo, che fa da bucket.
 scoops:
@@ -32,6 +35,29 @@ scoops:
     depends: [ripgrep]
     skip_upload: auto # le versioni di prova (v1.0.0-rc1) non arrivano su scoop
     commit_msg_template: "Scoop: egg {{ .Version }}"
+    repository:
+      owner: andreadebortoli2
+      name: egg
+      branch: main
+
+# Anche il pacchetto di Homebrew sta in questa repo, in Casks/.
+homebrew_casks:
+  - name: egg
+    directory: Casks
+    homepage: https://github.com/andreadebortoli2/egg
+    description: Editor da terminale per lavorare sulle repository git
+    binaries: [egg]
+    dependencies:
+      - formula: ripgrep
+    # egg non è firmato da Apple: senza questo macOS non lo farebbe partire
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/egg"]
+          end
+    skip_upload: auto
+    commit_msg_template: "Homebrew: egg {{ .Version }}"
     repository:
       owner: andreadebortoli2
       name: egg

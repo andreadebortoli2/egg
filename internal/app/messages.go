@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -409,22 +411,41 @@ func (m *Model) onGitDone(msg gitDoneMsg) tea.Cmd {
 
 // ---- appunti ----
 
+// kept è l'ultimo testo copiato quando gli appunti del sistema non rispondono:
+// su Linux serve un programma come xclip, che può mancare.
+var kept atomic.Pointer[string]
+
 func copyText(s string) tea.Cmd {
 	if s == "" {
 		return nil
 	}
 	return func() tea.Msg {
-		if err := clipboard.WriteAll(s); err != nil {
+		err := clipboard.WriteAll(s)
+		if err == nil {
+			kept.Store(nil)
+			return nil
+		}
+		if runtime.GOOS == "windows" {
 			return failMsg(lang.T("Copia non riuscita: ") + err.Error())
 		}
-		return nil
+		kept.Store(&s)
+		// alcuni terminali sanno scrivere negli appunti al posto nostro
+		return tea.Sequence(tea.SetClipboard(s), func() tea.Msg {
+			return failMsg(lang.T("Copiato in egg. Se altrove non si incolla, installa wl-clipboard o xclip"))
+		})()
 	}
 }
 
 func readClipboard() tea.Msg {
 	s, err := clipboard.ReadAll()
-	if err != nil {
-		return nil // appunti vuoti o senza testo
+	if err == nil {
+		return pasteMsg(s)
 	}
-	return pasteMsg(s)
+	if k := kept.Load(); k != nil {
+		return pasteMsg(*k)
+	}
+	if clipboard.Unsupported {
+		return failMsg(lang.T("Incolla con la scorciatoia del terminale, oppure installa wl-clipboard o xclip"))
+	}
+	return nil // appunti vuoti o senza testo
 }

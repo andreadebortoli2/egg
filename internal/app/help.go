@@ -5,6 +5,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/andreadebortoli2/egg/internal/keymap"
 	"github.com/andreadebortoli2/egg/internal/lang"
 	"github.com/andreadebortoli2/egg/internal/theme"
 )
@@ -69,7 +70,7 @@ func (m *Model) helpView() []string {
 			}
 			out = append(out, theme.SGR(theme.Accent, bg, true)+theme.Fit(lang.T(g.title), w))
 			for _, r := range g.rows {
-				key := theme.Fit(lang.T(r[0]), min(17, w))
+				key := theme.Fit(lang.T(keymap.Label(r[0])), min(17, w))
 				out = append(out, theme.SGR(theme.Teal, bg, false)+key+theme.SGR(theme.Fg, bg, false)+theme.Fit(lang.T(r[1]), w-ansi.StringWidth(key)))
 			}
 		}

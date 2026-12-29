@@ -2,7 +2,7 @@ name: Test
 
 on:
   push:
-    branches: [main]
+    branches: [main, "prova/**"]
   pull_request:
   workflow_call:
 
@@ -11,14 +11,23 @@ permissions:
 
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: choco install ripgrep -y --no-progress
+      - if: runner.os == 'Windows'
+        run: choco install ripgrep -y --no-progress
+      - if: runner.os == 'macOS'
+        run: brew install ripgrep
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq ripgrep
       - run: go vet ./...
       - run: go test ./...
 
@@ -37,4 +46,4 @@ jobs:
         with:
           version: "~> v2"
           args: release --snapshot --clean
-      - run: cat dist/scoop/bucket/egg.json
+      - run: cat dist/scoop/bucket/egg.json dist/homebrew/Casks/egg.rb && ls dist

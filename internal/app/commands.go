@@ -63,9 +63,9 @@ func (m *Model) commands() []command {
 	act := func(a keymap.Action) func() tea.Cmd { return func() tea.Cmd { return m.do(a) } }
 	return []command{
 		{lang.T("Apri cartella"), "ctrl+o", act(keymap.OpenRepo), false},
-		{lang.T("Apri o chiudi terminale nella repo"), lang.T("ctrl+ò"), act(keymap.Terminal), false},
+		{lang.T("Apri o chiudi terminale nella repo"), lang.T(keymap.Label("ctrl+ò")), act(keymap.Terminal), false},
 		{lang.T("Cerca testo nella repo"), "ctrl+p %", func() tea.Cmd { return m.openPalette("%") }, false},
-		{lang.T("Git: modifiche (diff)"), "ctrl+shift+g", act(keymap.Changes), true},
+		{lang.T("Git: modifiche (diff)"), keymap.Label("ctrl+shift+g"), act(keymap.Changes), true},
 		{lang.T("Git: cronologia dei commit"), "", func() tea.Cmd { return m.openChanges(true, "") }, true},
 		{lang.T("Git: cronologia del file"), "", m.fileHistory, true},
 		{lang.T("Git: stash, metti da parte le modifiche"), "", m.askStash, true},
@@ -103,7 +103,7 @@ func (m *Model) commands() []command {
 		{lang.T("Trova nel file"), "ctrl+f", act(keymap.Find), false},
 		{lang.T("Vai alla riga"), "ctrl+g", act(keymap.GotoLine), false},
 		{lang.T("Seleziona prossima ripetizione"), "ctrl+d", act(keymap.AddNext), false},
-		{lang.T("Seleziona tutte le ripetizioni"), "ctrl+shift+l", act(keymap.SelectMatches), false},
+		{lang.T("Seleziona tutte le ripetizioni"), keymap.Label("ctrl+shift+l"), act(keymap.SelectMatches), false},
 		{lang.T("Sposta riga su"), lang.T("alt+su"), act(keymap.MoveUp), false},
 		{lang.T("Sposta riga giù"), lang.T("alt+giù"), act(keymap.MoveDown), false},
 		{lang.T("Copia riga sotto"), lang.T("alt+shift+giù"), act(keymap.CopyDown), false},
@@ -670,9 +670,6 @@ func (m *Model) askDelete(rel string) tea.Cmd {
 	}
 	gen, full := m.gen, m.abs(rel)
 	text, label := rel+lang.T(" verrà spostato nel Cestino."), lang.T("sposta nel Cestino")
-	if trash.Permanent {
-		text, label = rel+lang.T(" verrà eliminato in modo definitivo."), lang.T("elimina")
-	}
 	m.dialog = &dialog{lang.T("Eliminare?"), text, []option{{lang.Pick("e", "d"), label, func() tea.Cmd {
 		return m.flush(func() tea.Cmd {
 			return func() tea.Msg { return fileOpMsg{gen: gen, err: trash.Remove(full), from: full} }

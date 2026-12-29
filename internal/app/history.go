@@ -143,9 +143,6 @@ func (m *Model) askDiscard(f git.File) {
 	text, label := f.Path+lang.T(" tornerà com'era nell'ultimo commit. Le sue modifiche, anche quelle in stage, andranno perse."), lang.T("scarta le modifiche")
 	if f.New() {
 		where := lang.T("verrà spostato nel Cestino.")
-		if trash.Permanent {
-			where = lang.T("verrà eliminato in modo definitivo.")
-		}
 		text, label = f.Path+lang.T(" non è nell'ultimo commit: ")+where, lang.T("elimina il file")
 		if f.Orig != "" && f.Index == 'R' {
 			text, label = f.Path+lang.T(" tornerà a chiamarsi ")+f.Orig+lang.T(", com'era nell'ultimo commit. Il file con il nome nuovo ")+where, lang.T("scarta le modifiche")

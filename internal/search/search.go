@@ -10,12 +10,23 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/andreadebortoli2/egg/internal/lang"
 )
 
-var ErrMissing = lang.Error("ripgrep non trovato: installalo con «scoop install ripgrep»")
+var ErrMissing = missing()
+
+func missing() error {
+	switch runtime.GOOS {
+	case "windows":
+		return lang.Error("ripgrep non trovato: installalo con «scoop install ripgrep»")
+	case "darwin":
+		return lang.Error("ripgrep non trovato: installalo con «brew install ripgrep»")
+	}
+	return lang.Error("ripgrep non trovato: installa il pacchetto ripgrep della tua distribuzione")
+}
 
 // MaxResults limita i risultati della ricerca nel testo.
 const MaxResults = 1000
