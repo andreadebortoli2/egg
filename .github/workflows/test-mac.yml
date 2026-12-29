@@ -1,0 +1,17 @@
+# A parte da Test: GitHub spesso non ha Mac recenti liberi, e l'attesa
+# non deve fermare le uscite, che dipendono da Test.
+name: Test Mac recente
+
+on:
+  push:
+    branches: [main, "prova/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    uses: ./.github/workflows/test.yml
+    with:
+      sistemi: '["macos-latest"]'

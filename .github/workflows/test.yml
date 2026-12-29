@@ -5,6 +5,10 @@ on:
     branches: [main, "prova/**"]
   pull_request:
   workflow_call:
+    inputs:
+      sistemi: # elenco JSON; vuoto = quelli di sempre
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -14,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
+        # i Mac recenti sono in test-mac.yml: qui bloccherebbero le uscite
+        os: ${{ fromJSON(inputs.sistemi || '["windows-latest", "macos-15-intel", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -40,6 +45,7 @@ jobs:
 
   # prova a creare i pacchetti, senza pubblicarli
   pacchetti:
+    if: ${{ !inputs.sistemi }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

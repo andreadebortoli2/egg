@@ -17,6 +17,10 @@ archives:
         formats: [zip]
     files: [LICENSE, README.md]
 
+# v1.0.0-rc1 esce come versione di prova, senza diventare l'ultima
+release:
+  prerelease: auto
+
 checksum:
   name_template: checksums.txt
 
