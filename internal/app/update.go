@@ -383,8 +383,18 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
+// copyDialog copia il testo del riquadro, che resta aperto: col mouse catturato
+// da egg il terminale non può selezionarlo.
+func (m *Model) copyDialog() tea.Cmd {
+	m.info(lang.T("Messaggio copiato"))
+	return copyText(m.dialog.text)
+}
+
 func (m *Model) dialogKey(name string) tea.Cmd {
 	d := m.dialog
+	if name == "ctrl+c" {
+		return m.copyDialog()
+	}
 	if name == "esc" || len(d.options) == 0 && (name == "enter" || name == "space") {
 		m.dialog = nil
 		return nil

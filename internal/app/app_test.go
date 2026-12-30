@@ -1,10 +1,12 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -476,4 +478,39 @@ func BenchmarkMultiCursore1000(b *testing.B) {
 		m.doc().ed.Buf.AddCursor(buffer.Pos{Line: i * 40})
 	}
 	benchKey(b, m, "a")
+}
+
+// Il messaggio di un riquadro si copia con ctrl+c o cliccando la voce. I
+// comandi non si eseguono: cambierebbero gli appunti di chi lancia i test.
+func TestCopiaRiquadro(t *testing.T) {
+	h := start(t, t.TempDir(), "")
+	h.send(gitDoneMsg{gen: h.m.gen, name: "Elimina x", err: errors.New("error: the branch 'x' is not fully merged")})
+	h.see("not fully merged")
+	h.see("[ctrl+c] copia")
+
+	rows := strings.Split(ansi.Strip(h.m.View().Content), "\n")
+	y := slices.IndexFunc(rows, func(r string) bool { return strings.Contains(r, "[ctrl+c] copia") })
+	before, _, _ := strings.Cut(rows[y], "[ctrl+c] copia")
+	x := ansi.StringWidth(before)
+	click := func(x int) tea.Cmd {
+		_, cmd := h.m.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+		return cmd
+	}
+	if click(x-1) != nil {
+		t.Fatal("copia anche fuori dalla voce")
+	}
+	if click(x) == nil {
+		t.Fatal("il clic non copia")
+	}
+	h.see("Messaggio copiato")
+	h.m.message = ""
+	if _, cmd := h.m.Update(key("ctrl+c")); cmd == nil {
+		t.Fatal("ctrl+c non copia")
+	}
+	h.see("Messaggio copiato")
+	h.see("not fully merged") // resta aperto
+	h.keys("esc")
+	if h.m.dialog != nil {
+		t.Fatal("esc non chiude")
+	}
 }
