@@ -164,6 +164,7 @@ type Model struct {
 	sideGrab  [2]int    // dove si è preso il bordo e quanto era larga la colonna
 	sideClick time.Time // ultimo clic sul bordo
 	findBtn   [2][2]int // colonne dei filtri nella barra di ricerca
+	copyBtn   [3]int    // colonne e riga della voce che copia il riquadro
 	lastClick time.Time
 	lastPos   buffer.Pos
 

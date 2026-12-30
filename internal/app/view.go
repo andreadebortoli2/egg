@@ -457,7 +457,10 @@ text:
 		opts = append(opts, "["+o.key+"] "+o.label)
 	}
 	opts = append(opts, map[bool]string{true: lang.T("[esc] chiudi"), false: lang.T("[esc] annulla")}[len(opts) == 0])
+	x, label := m.boxX()+2+ansi.StringWidth(strings.Join(opts, "   "))+3, lang.T("[ctrl+c] copia")
+	opts = append(opts, label)
 	out = append(out, row(theme.Fg, ""), row(theme.Accent, strings.Join(opts, "   ")))
+	m.copyBtn = [3]int{x, x + ansi.StringWidth(label), boxY + len(out) - 1}
 	return append(out, frame+"╰"+strings.Repeat("─", w-2)+"╯")
 }
 
@@ -471,6 +474,9 @@ func (m *Model) inEditor(ms tea.Mouse) bool {
 
 func (m *Model) onClick(ms tea.Mouse) tea.Cmd {
 	if m.dialog != nil {
+		if b := m.copyBtn; ms.Button == tea.MouseLeft && ms.Y == b[2] && ms.X >= b[0] && ms.X < b[1] {
+			return m.copyDialog()
+		}
 		return nil
 	}
 	if m.help {

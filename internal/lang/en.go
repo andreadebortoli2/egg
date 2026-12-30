@@ -281,10 +281,12 @@ var en = map[string]string{
 	"tutti i commit": "all commits",
 	" invio entra nel diff  e apri il file  spazio stage  a tutti  c commit  canc scarta  tab commit  esc chiudi": " enter go into diff  e open file  space stage  a all  c commit  del discard  tab commits  esc close",
 	" invio apri  n file  N cartella  r rinomina  canc elimina  esc editor":                                       " enter open  n file  N folder  r rename  del delete  esc editor",
-	"%d cursori":      "%d cursors",
-	"Riga %d, Col %d": "Ln %d, Col %d",
-	"[esc] chiudi":    "[esc] close",
-	"[esc] annulla":   "[esc] cancel",
+	"%d cursori":        "%d cursors",
+	"Riga %d, Col %d":   "Ln %d, Col %d",
+	"[esc] chiudi":      "[esc] close",
+	"[esc] annulla":     "[esc] cancel",
+	"[ctrl+c] copia":    "[ctrl+c] copy",
+	"Messaggio copiato": "Message copied",
 
 	// aiuto e schermata iniziale
 	"Muoversi":                 "Moving around",

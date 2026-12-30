@@ -59,7 +59,7 @@ Nella palette `ctrl+p`, digita `>` per filtrare e avviare i comandi disponibili.
 | Scorciatoia | Azione |
 |---|---|
 | `ctrl+n` / `alt+n` | Nuovo file / nuova cartella |
-| `ctrl+c` / `ctrl+x` / `ctrl+v` | Copia / taglia / incolla; senza selezione agisce sulla riga |
+| `ctrl+c` / `ctrl+x` / `ctrl+v` | Copia / taglia / incolla; senza selezione agisce sulla riga. In un riquadro di errore `ctrl+c` copia il messaggio |
 | `ctrl+z` / `ctrl+y` | Annulla / ripeti |
 | `alt+su` / `alt+giù` | Sposta la riga o selezione |
 | `alt+shift+giù` | Duplica la riga o selezione sotto |
@@ -140,7 +140,7 @@ In the `ctrl+p` palette, type `>` to filter and run commands. Type `%` followed 
 | Shortcut | Action |
 |---|---|
 | `ctrl+n` / `alt+n` | New file / new folder |
-| `ctrl+c` / `ctrl+x` / `ctrl+v` | Copy / cut / paste; with no selection, acts on the line |
+| `ctrl+c` / `ctrl+x` / `ctrl+v` | Copy / cut / paste; with no selection, acts on the line. In an error box `ctrl+c` copies the message |
 | `ctrl+z` / `ctrl+y` | Undo / redo |
 | `alt+up` / `alt+down` | Move the line or selection |
 | `alt+shift+down` | Duplicate the line or selection below |
